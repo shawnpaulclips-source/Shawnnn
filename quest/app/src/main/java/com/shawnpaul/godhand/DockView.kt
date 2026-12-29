@@ -19,7 +19,7 @@ interface DockActions {
     fun zoom(notches: Int)
     fun key(name: String, code: String, keyCode: Int)
     fun type(char: Char)
-    fun toggleTable(): String
+    fun nextView(): String
     fun resize(factor: Float)
     fun recenter()
     fun toggleRoom(): String
@@ -46,7 +46,7 @@ class DockView(context: Context, private val actions: DockActions) : LinearLayou
             typing(),
         )
         row(
-            button("Wall view") { it.text = actions.toggleTable() },
+            button("Table view") { it.text = actions.nextView() },
             button("Smaller") { actions.resize(1 / 1.15f) },
             button("Bigger") { actions.resize(1.15f) },
             button("Recenter") { actions.recenter() },

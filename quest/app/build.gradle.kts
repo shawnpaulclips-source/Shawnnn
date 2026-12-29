@@ -10,8 +10,8 @@ android {
         applicationId = "com.shawnpaul.godhand"
         minSdk = 32
         targetSdk = 32
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     androidResources { noCompress += listOf("br", "") }
@@ -29,4 +29,5 @@ dependencies {
     implementation("com.meta.spatial:meta-spatial-sdk-toolkit:$spatial")
     implementation("com.meta.spatial:meta-spatial-sdk-vr:$spatial")
     implementation("org.brotli:dec:0.1.2")
+    testImplementation("junit:junit:4.13.2")
 }

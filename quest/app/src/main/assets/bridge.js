@@ -62,6 +62,18 @@
       x = nx; y = ny;
       mouse('mousemove', 0);
     },
+    // One complete camera drag, spread over frames because the game samples input once per frame.
+    drag(du, dv) {
+      const r = canvas().getBoundingClientRect();
+      release(0);
+      place(0.5, 0.4);
+      mouse('mousemove', 0);
+      press(PAN);
+      const frames = [() => { x += du * r.width / 2; y += dv * r.height / 2; mouse('mousemove', 0); },
+        () => { x += du * r.width / 2; y += dv * r.height / 2; mouse('mousemove', 0); }, () => {}, () => release(PAN)];
+      const next = () => { const f = frames.shift(); if (f) { f(); requestAnimationFrame(next); } };
+      requestAnimationFrame(next);
+    },
     panEnd() { if (panning) { release(PAN); panning = false; } },
     zoom(notches) {
       wheelRest += notches;

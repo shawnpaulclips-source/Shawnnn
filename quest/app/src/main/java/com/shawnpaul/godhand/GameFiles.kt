@@ -24,7 +24,7 @@ class GameFiles(private val context: Context) {
     fun respond(host: String?, rawPath: String?): WebResourceResponse {
         val path = rawPath.orEmpty().trimStart('/').lowercase().ifEmpty { "index.html" }
         if (host != HOST) return missing()
-        if (path == BRIDGE) return ok("text/javascript", context.assets.open("bridge.js"))
+        if (path in SCRIPTS) return ok("text/javascript", context.assets.open(path))
         val raw = open(path) ?: return missing()
         if (path == "index.html") return ok("text/html", patchPage(raw).byteInputStream())
         // WebView ignores Content-Encoding on intercepted responses, so Brotli is decoded here.
@@ -35,7 +35,8 @@ class GameFiles(private val context: Context) {
     private fun patchPage(raw: InputStream): String {
         val html = raw.use { it.readBytes().decodeToString() }
             .replace(Regex("<meta[^>]*name=[\"']viewport[\"'][^>]*>"), "")
-        val head = "<head><meta name=\"viewport\" content=\"width=$PAGE_WIDTH\"><script src=\"/$BRIDGE\"></script>"
+        val head = "<head><meta name=\"viewport\" content=\"width=$PAGE_WIDTH\">" +
+            SCRIPTS.joinToString("") { "<script src=\"/$it\"></script>" }
         return html.replaceFirst("<head>", head)
     }
 
@@ -59,6 +60,6 @@ class GameFiles(private val context: Context) {
     companion object {
         const val HOST = "game.localhost"
         const val PAGE_WIDTH = 1280
-        private const val BRIDGE = "__bridge.js"
+        private val SCRIPTS = listOf("bridge.js", "world.js")
     }
 }

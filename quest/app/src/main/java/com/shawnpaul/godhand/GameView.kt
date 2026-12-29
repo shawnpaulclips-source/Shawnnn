@@ -13,11 +13,20 @@ import android.widget.FrameLayout
 
 enum class Touch { DOWN, MOVE, UP }
 
+/** Live world data from world.js. Called on the WebView's JavaScript thread. */
+interface WorldFeed {
+    fun size(w: Int, h: Int)
+    fun terrain(data: String, x0: Int, y0: Int, step: Int, n: Int)
+    fun buildings(data: String, x0: Int, y0: Int, step: Int, n: Int)
+    fun units(data: String, x0: Int, y0: Int, step: Int, n: Int)
+}
+
 /** Hosts the game page. Pointer events are handed to [onPointer] instead of the page, so hands stay in charge. */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
 class GameView(
     context: Context,
     private val files: GameFiles,
+    private val feed: WorldFeed,
     private val onPointer: (Touch, Float, Float) -> Unit,
 ) : FrameLayout(context) {
     private val card = CreditsCard(context)
@@ -69,6 +78,8 @@ class GameView(
 
     fun js(call: String) { web?.evaluateJavascript("window.QuestBridge&&QuestBridge.$call", null) }
 
+    fun world(call: String) { web?.evaluateJavascript("window.QuestWorld&&QuestWorld.$call", null) }
+
     fun setScale(value: Float) { scale = value; js("setScale($value)") }
 
     fun showCredits() { card.status(""); card.show(); card.hideAfter(6000) }
@@ -103,6 +114,17 @@ class GameView(
 
     private inner class Host {
         @JavascriptInterface fun renderScale() = scale
+
+        @JavascriptInterface fun onSize(w: Int, h: Int) = feed.size(w, h)
+
+        @JavascriptInterface fun onTerrain(data: String, x0: Int, y0: Int, step: Int, n: Int) =
+            feed.terrain(data, x0, y0, step, n)
+
+        @JavascriptInterface fun onBuildings(data: String, x0: Int, y0: Int, step: Int, n: Int) =
+            feed.buildings(data, x0, y0, step, n)
+
+        @JavascriptInterface fun onUnits(data: String, x0: Int, y0: Int, step: Int, n: Int) =
+            feed.units(data, x0, y0, step, n)
 
         @JavascriptInterface fun onWorld() {
             post { worldReady = true; card.status("The world is yours."); card.hideAfter(2500) }

@@ -15,8 +15,10 @@ import kotlin.math.ln
  * Turns both hands into the game's mouse.
  * Right hand (or any fingertip on the board): aim, pinch to use the held power, hold to keep painting.
  * Left pinch and move: drag the world. Both hands pinched: pull apart to zoom in, together to zoom out.
+ * With the 3D world out, the same gestures act on it, twisting both hands turns it, and a right pinch over it
+ * uses the held power on the marked tile.
  */
-class HandControl(private val send: (String) -> Unit) {
+class HandControl(private val send: (String) -> Unit, private val world: (String) -> Unit) {
     private class Pointer(val kind: Touch, val u: Float, val v: Float)
     private enum class Mode { POINT, PAN, ZOOM }
 
@@ -26,11 +28,16 @@ class HandControl(private val send: (String) -> Unit) {
     private var lastLeft = Vector3(0f)
     private var lastSpan = 0f
     private var stickTicks = 0
+    private var lastAngle = 0f
+    private var boardIdle = 0
+    private var painting = false
+    private var pinchedElsewhere = false
+    private var lastTile: Pair<Int, Int>? = null
 
     fun pointer(kind: Touch, u: Float, v: Float) { queue.add(Pointer(kind, u, v)) }
 
     /** [size] is the board's size in metres as currently scaled. */
-    fun tick(board: Pose, width: Float, height: Float, dockBusy: Boolean) {
+    fun tick(board: Pose, width: Float, height: Float, dockBusy: Boolean, diorama: Diorama?) {
         val body = Query.where { has(AvatarBody.id) }.eval()
             .mapNotNull { it.tryGetComponent<AvatarBody>() }.firstOrNull { it.isPlayerControlled }
         val left = body?.leftHand?.tryGetComponent<Controller>()?.takeIf { it.isActive }?.buttonState ?: 0
@@ -47,7 +54,10 @@ class HandControl(private val send: (String) -> Unit) {
             leftPinch && leftAt != null -> Mode.PAN
             else -> Mode.POINT
         }
-        if (next != mode) enter(next, leftAt, rightAt)
+        if (next != mode) enter(next, leftAt, rightAt, diorama != null)
+        if (queue.isEmpty()) boardIdle++ else boardIdle = 0
+        diorama?.ignoredHand = body?.leftHand
+        if (diorama != null) point(diorama, rightAt, rightPinch)
 
         when (mode) {
             Mode.POINT -> drain()
@@ -55,27 +65,62 @@ class HandControl(private val send: (String) -> Unit) {
                 queue.clear()
                 val moved = leftAt!! - lastLeft
                 lastLeft = leftAt
-                send("panBy(${moved.dot(board.right()) / width * PAN_GAIN},${-moved.dot(board.up()) / height * PAN_GAIN})")
+                if (diorama != null) diorama.grab(moved)
+                else send("panBy(${moved.dot(board.right()) / width * PAN_GAIN},${-moved.dot(board.up()) / height * PAN_GAIN})")
             }
             Mode.ZOOM -> {
                 queue.clear()
                 if (leftPinch && rightPinch && leftAt != null && rightAt != null) {
                     val span = leftAt.distanceTo(rightAt).coerceAtLeast(0.02f)
-                    send("zoom(${ln(span / lastSpan) * ZOOM_GAIN})")
+                    val angle = heading(leftAt, rightAt)
+                    if (diorama != null) {
+                        diorama.zoom(span / lastSpan)
+                        diorama.turn(Math.IEEEremainder((angle - lastAngle).toDouble(), 360.0).toFloat())
+                    } else send("zoom(${ln(span / lastSpan) * ZOOM_GAIN})")
                     lastSpan = span
+                    lastAngle = angle
                 }
             }
         }
-        sticks(right)
+        sticks(right, diorama)
     }
 
-    private fun enter(next: Mode, leftAt: Vector3?, rightAt: Vector3?) {
-        if (mode == Mode.PAN) send("panEnd()")
+    private fun point(diorama: Diorama, rightAt: Vector3?, pinch: Boolean) {
+        if (mode != Mode.POINT) { stopPainting(); diorama.mark(null); return }
+        if (!pinch) pinchedElsewhere = false
+        val onBoard = boardIdle < BOARD_IDLE_TICKS && !painting
+        val tile = if (onBoard) null else diorama.target(rightAt, allowReach = true)
+        diorama.mark(tile)
+        // A pinch that starts on the game board or in empty air never spills onto the world when the hand moves.
+        if (pinch && !painting && (tile == null || pressed)) pinchedElsewhere = true
+        if (!pinch) stopPainting()
+        else if (tile != null && !pinchedElsewhere && (!painting || tile != lastTile)) {
+            painting = true
+            world("press(${tile.first},${tile.second})")
+        }
+        if (!pinch && tile != null && tile != lastTile) world("hover(${tile.first},${tile.second})")
+        lastTile = tile
+    }
+
+    private fun stopPainting() {
+        if (painting) world("release()")
+        painting = false
+    }
+
+    private fun heading(a: Vector3, b: Vector3) =
+        Math.toDegrees(kotlin.math.atan2(b.x - a.x, b.z - a.z).toDouble()).toFloat()
+
+    private fun enter(next: Mode, leftAt: Vector3?, rightAt: Vector3?, inWorld: Boolean) {
+        if (mode == Mode.PAN && !inWorld) send("panEnd()")
         pressed = false
         when (next) {
             Mode.POINT -> Unit
-            Mode.PAN -> { lastLeft = leftAt!!; send("panStart()") }
-            Mode.ZOOM -> { lastSpan = leftAt!!.distanceTo(rightAt!!).coerceAtLeast(0.02f); send("cancel()") }
+            Mode.PAN -> { lastLeft = leftAt!!; send(if (inWorld) "cancel()" else "panStart()") }
+            Mode.ZOOM -> {
+                lastSpan = leftAt!!.distanceTo(rightAt!!).coerceAtLeast(0.02f)
+                lastAngle = heading(leftAt, rightAt)
+                send("cancel()")
+            }
         }
         mode = next
     }
@@ -98,14 +143,15 @@ class HandControl(private val send: (String) -> Unit) {
         hover?.let { send("move(${it.u},${it.v})") }
     }
 
-    private fun sticks(right: Int) {
+    private fun sticks(right: Int, diorama: Diorama?) {
         val direction = when {
             right and ButtonBits.ButtonThumbRU != 0 -> 1
             right and ButtonBits.ButtonThumbRD != 0 -> -1
             else -> 0
         }
         if (direction == 0) { stickTicks = 0; return }
-        if (stickTicks++ % STICK_REPEAT == 0) send("zoom($direction)")
+        if (diorama != null) diorama.zoom(1f + direction * 0.02f)
+        else if (stickTicks++ % STICK_REPEAT == 0) send("zoom($direction)")
     }
 
     private fun position(hand: Entity?): Vector3? = hand?.tryGetComponent<Transform>()?.transform?.t
@@ -114,5 +160,6 @@ class HandControl(private val send: (String) -> Unit) {
         const val PAN_GAIN = 1.4f
         const val ZOOM_GAIN = 7f
         const val STICK_REPEAT = 8
+        const val BOARD_IDLE_TICKS = 6
     }
 }
