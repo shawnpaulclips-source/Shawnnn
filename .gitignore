@@ -1,0 +1,9 @@
+# Game files stay off this public repo; the app reads them from the headset or a local bundle.
+/shimmering-salmiakki/
+/quest/app/src/main/assets/game/
+*.zip
+
+.gradle/
+build/
+local.properties
+/recovered/

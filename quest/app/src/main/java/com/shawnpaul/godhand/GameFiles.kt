@@ -1,0 +1,64 @@
+package com.shawnpaul.godhand
+
+import android.content.Context
+import android.webkit.WebResourceResponse
+import java.io.File
+import java.io.InputStream
+import java.util.zip.ZipFile
+import org.brotli.dec.BrotliInputStream
+
+/** Serves the game to the WebView from game.zip on the headset, or from files bundled in the APK. */
+class GameFiles(private val context: Context) {
+    val dropPath = File(context.getExternalFilesDir(null), "game.zip")
+
+    private val zip = dropPath.takeIf { it.isFile }?.let { runCatching { ZipFile(it) }.getOrNull() }
+    private val zipIndex = zip?.entries()?.asSequence()?.filter { !it.isDirectory }
+        ?.associateBy { it.name.lowercase() }.orEmpty()
+
+    val available: Boolean get() = open("index.html")?.also { it.close() } != null
+
+    private fun open(path: String): InputStream? =
+        zipIndex[path]?.let { zip!!.getInputStream(it) }
+            ?: runCatching { context.assets.open("game/$path") }.getOrNull()
+
+    fun respond(host: String?, rawPath: String?): WebResourceResponse {
+        val path = rawPath.orEmpty().trimStart('/').lowercase().ifEmpty { "index.html" }
+        if (host != HOST) return missing()
+        if (path == BRIDGE) return ok("text/javascript", context.assets.open("bridge.js"))
+        val raw = open(path) ?: return missing()
+        if (path == "index.html") return ok("text/html", patchPage(raw).byteInputStream())
+        // WebView ignores Content-Encoding on intercepted responses, so Brotli is decoded here.
+        val body = if (path.endsWith(".br")) BrotliInputStream(raw, 1 shl 16) else raw
+        return ok(mime(path.removeSuffix(".br")), body)
+    }
+
+    private fun patchPage(raw: InputStream): String {
+        val html = raw.use { it.readBytes().decodeToString() }
+            .replace(Regex("<meta[^>]*name=[\"']viewport[\"'][^>]*>"), "")
+        val head = "<head><meta name=\"viewport\" content=\"width=$PAGE_WIDTH\"><script src=\"/$BRIDGE\"></script>"
+        return html.replaceFirst("<head>", head)
+    }
+
+    private fun ok(type: String, body: InputStream) = WebResourceResponse(
+        type, if (type.startsWith("text/")) "utf-8" else null, 200, "OK",
+        mapOf("Cache-Control" to "no-store"), body)
+
+    private fun missing() =
+        WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), "".byteInputStream())
+
+    private fun mime(path: String) = when (path.substringAfterLast('.', "")) {
+        "html" -> "text/html"
+        "js" -> "text/javascript"
+        "css" -> "text/css"
+        "json" -> "application/json"
+        "wasm" -> "application/wasm"
+        "png" -> "image/png"
+        else -> "application/octet-stream"
+    }
+
+    companion object {
+        const val HOST = "game.localhost"
+        const val PAGE_WIDTH = 1280
+        private const val BRIDGE = "__bridge.js"
+    }
+}
