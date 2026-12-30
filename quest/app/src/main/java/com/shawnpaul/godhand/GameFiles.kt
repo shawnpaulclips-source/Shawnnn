@@ -11,6 +11,14 @@ import org.brotli.dec.BrotliInputStream
 class GameFiles(private val context: Context) {
     val dropPath = File(context.getExternalFilesDir(null), "game.zip")
 
+    private val modFolder = File(context.getExternalFilesDir(null), "mods").apply { mkdirs() }
+
+    /** Mod zips on the headset as "name#size", so a replaced file counts as new. */
+    fun mods(): List<String> = modFolder.listFiles { f -> f.extension.equals("zip", true) }.orEmpty().map { "${it.name}#${it.length()}" }
+
+    /** Models made from the game's art by tools/build_models.py. Without them the world falls back to plain shapes. */
+    fun models() = Models(runCatching { open("models.bin") }.getOrNull())
+
     private val zip = dropPath.takeIf { it.isFile }?.let { runCatching { ZipFile(it) }.getOrNull() }
     private val zipIndex = zip?.entries()?.asSequence()?.filter { !it.isDirectory }
         ?.associateBy { it.name.lowercase() }.orEmpty()
@@ -25,15 +33,26 @@ class GameFiles(private val context: Context) {
         val path = rawPath.orEmpty().trimStart('/').lowercase().ifEmpty { "index.html" }
         if (host != HOST) return missing()
         if (path in SCRIPTS) return ok("text/javascript", context.assets.open(path))
+        if (path.startsWith("mods/")) {
+            val file = modFolder.listFiles().orEmpty().firstOrNull { it.name.equals(path.removePrefix("mods/"), true) }
+            return file?.let { ok("application/zip", it.inputStream()) } ?: missing()
+        }
         val raw = open(path) ?: return missing()
         if (path == "index.html") return ok("text/html", patchPage(raw).byteInputStream())
         // WebView ignores Content-Encoding on intercepted responses, so Brotli is decoded here.
         val body = if (path.endsWith(".br")) BrotliInputStream(raw, 1 shl 16) else raw
+        if (path.contains("framework.js")) {
+            // The page expects the game's file system as window.FS, but this build keeps it private,
+            // which quietly breaks flushing saves and installing mods.
+            val script = body.use { it.readBytes().decodeToString() }.replace(FS_MOUNT, "window.FS=FS;$FS_MOUNT")
+            return ok("text/javascript", script.byteInputStream())
+        }
         return ok(mime(path.removeSuffix(".br")), body)
     }
 
     private fun patchPage(raw: InputStream): String {
         val html = raw.use { it.readBytes().decodeToString() }
+            .replace("companyName:", "autoSyncPersistentDataPath: true, companyName:")
             .replace(Regex("<meta[^>]*name=[\"']viewport[\"'][^>]*>"), "")
         val head = "<head><meta name=\"viewport\" content=\"width=$PAGE_WIDTH\">" +
             SCRIPTS.joinToString("") { "<script src=\"/$it\"></script>" }
@@ -60,6 +79,7 @@ class GameFiles(private val context: Context) {
     companion object {
         const val HOST = "game.localhost"
         const val PAGE_WIDTH = 1280
+        private const val FS_MOUNT = "Module.__unityIdbfsMount=FS.mount("
         private val SCRIPTS = listOf("bridge.js", "world.js")
     }
 }

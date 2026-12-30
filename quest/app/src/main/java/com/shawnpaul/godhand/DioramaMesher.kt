@@ -84,6 +84,32 @@ class MeshBuilder(val maxVertices: Int, val maxIndices: Int) {
         }
     }
 
+    /** A sculpted model standing at (x, y, z), turned so its front (-x) faces along (fx, fz). */
+    fun model(m: Sculpture, x: Float, y: Float, z: Float, fx: Float, fz: Float, scale: Float, color: (Int) -> Int) {
+        val c = -fx * scale; val s = -fz * scale
+        for (f in 0 until m.faces) {
+            val n = m.normals[f].toInt()
+            var nx = 0f; var ny = 0f; var nz = 0f
+            when (n) {
+                Sculptor.UP -> ny = 1f
+                Sculptor.DOWN -> ny = -1f
+                Sculptor.EAST -> { nx = -fx; nz = -fz }
+                Sculptor.WEST -> { nx = fx; nz = fz }
+                Sculptor.NORTH -> { nx = fz; nz = -fx }
+                else -> { nx = -fz; nz = fx }
+            }
+            // Same light as the terrain: from above, the south and a little from the east.
+            val shade = 0.76f + 0.24f * ny.coerceAtLeast(0f) - 0.2f * (-ny).coerceAtLeast(0f) + 0.06f * nx - 0.15f * nz
+            val c0 = Palette.index(color(m.colors[f]), shade); val v = vertices
+            for (k in 0 until 4) {
+                val o = f * 12 + k * 3
+                val px = m.corners[o]; val pz = m.corners[o + 2]
+                vertex(x + px * c - pz * s, y + m.corners[o + 1] * scale, z + px * s + pz * c, nx, ny, nz, c0)
+            }
+            triangle(v, v + 1, v + 2); triangle(v, v + 2, v + 3)
+        }
+    }
+
     private data class Edge(val ax: Float, val az: Float, val bx: Float, val bz: Float)
 }
 
@@ -105,6 +131,9 @@ class Terrain(val cells: ByteArray, val x0: Int, val y0: Int, val step: Int, val
         if (byte(i, j, 4) and 1 != 0) return 0f
         return 0.7f + max(0, byte(i, j, 0) - 90) * RELIEF
     }
+
+    fun liquid(i: Int, j: Int) = exists(i, j) && byte(i, j, 4) and 1 != 0
+    fun burning(i: Int, j: Int) = exists(i, j) && byte(i, j, 4) and 4 != 0
 
     /** Ground height under a world position in tiles. */
     fun ground(x: Float, y: Float): Float = height(cell(x, x0), cell(y, y0))
@@ -129,12 +158,21 @@ object DioramaMesher {
         out.clear()
         val half = t.n * t.step / 2f
         for (j in chunkY * CHUNK until min(t.n, (chunkY + 1) * CHUNK)) {
+            val end = min(t.n, (chunkX + 1) * CHUNK)
+            var covered = -1
             for (i in chunkX * CHUNK until min(t.n, (chunkX + 1) * CHUNK)) {
                 if (!t.exists(i, j)) continue
                 val y = t.height(i, j); val rgb = t.rgb(i, j)
                 val x0 = i * t.step - half; val x1 = x0 + t.step
                 val z0 = j * t.step - half; val z1 = z0 + t.step
-                out.top(x0, x1, y, z0, z1, rgb, 0.96f + (noise(i, j) and 3) * 0.0133f)
+                if (t.liquid(i, j)) {
+                    // Open water is most of a map, so each row of one colour is a single quad.
+                    if (i > covered) {
+                        covered = i
+                        while (covered + 1 < end && t.liquid(covered + 1, j) && t.rgb(covered + 1, j) == rgb) covered++
+                        out.top(x0, x0 + (covered - i + 1) * t.step, y, z0, z1, rgb, 0.98f)
+                    }
+                } else out.top(x0, x1, y, z0, z1, rgb, 0.96f + (noise(i, j) and 3) * 0.0133f)
                 for (s in Side.entries) {
                     val below = t.height(i + s.dx, j + s.dz)
                     if (below < y) out.wall(s, x0, x1, below, y, z0, z1, rgb, 0.92f)
@@ -143,47 +181,76 @@ object DioramaMesher {
         }
     }
 
-    /** [things] holds x, y, lift, kind, size, colour per item, as produced by world.js. */
-    fun things(t: Terrain, things: FloatArray, out: MeshBuilder) {
+    /**
+     * Draws [things], each [ITEM] floats as produced by world.js: x, y, lift, model, facing x, facing y, scale, stance,
+     * kingdom palette, skin palette, kind. Everything is at the size the game gives it. Detail drops only when a view
+     * holds more than the mesh can, starting from [level].
+     */
+    fun things(t: Terrain, things: FloatArray, models: Models, beat: Int, level: Int, out: MeshBuilder) {
         out.clear()
-        // Seen from far away, objects are drawn larger than life or they would shrink to specks.
-        val grow = kotlin.math.sqrt(t.step.toFloat())
-        for (k in 0 until things.size / 6) {
-            if (!out.hasRoom(40, 60)) return
-            val wx = things[k * 6]; val wy = things[k * 6 + 1]
+        val count = things.size / ITEM
+        var detail = level
+        while (detail < Models.LEVELS - 1) {
+            var faces = 0
+            for (k in 0 until count) faces += art(things, k, models, beat, detail)?.faces ?: 9
+            if (faces * 4 <= out.maxVertices) break
+            detail++
+        }
+        for (k in 0 until count) {
+            val o = k * ITEM
+            val wx = things[o]; val wy = things[o + 1]
             val ground = t.color(wx, wy) ?: continue
-            val x = wx - t.centerX; val z = wy - t.centerY
-            val y = t.ground(wx, wy) + things[k * 6 + 2]
-            val size = things[k * 6 + 4]
-            val color = things[k * 6 + 5].toInt()
-            val vary = 0.85f + (noise(wx.toInt(), wy.toInt()) and 7) * 0.04f
-            when (things[k * 6 + 3].toInt()) {
-                UNIT -> unit(out, x, y, z, size.toInt(), color, grow)
-                1 -> {
-                    val s = (0.55f + size * 0.3f) * vary * grow
-                    out.box(x, y, z, 0.16f * s, 1.0f * s, TRUNK, lid = false)
-                    out.pyramid(x, y + 0.7f * s, z, 0.95f * s, 2.3f * s, mix(ground, LEAF))
-                }
-                2, 5, 6 -> out.pyramid(x, y, z, 0.32f * grow * vary, 0.6f * grow, mix(ground, SPROUT))
-                7 -> out.box(x, y, z, 0.4f * grow, 0.55f * grow, STONE)
-                11 -> {
-                    val s = 1.2f * grow * vary
-                    out.box(x, y, z, s, 1.3f * s, PLASTER, lid = false)
-                    out.pyramid(x, y + 1.3f * s, z, 1.25f * s, 1.1f * s, if (color != 0) color else THATCH)
-                }
-                9, 10 -> {
-                    out.box(x, y, z, 0.8f * grow, 0.9f * grow, NEST, lid = false)
-                    out.pyramid(x, y + 0.9f * grow, z, 0.8f * grow, 1.2f * grow, NEST)
-                }
-                else -> out.box(x, y, z, 0.35f * grow, 0.4f * grow, STONE)
+            val x = wx - t.centerX; val z = wy - t.centerY; val y = t.ground(wx, wy) + things[o + 2]
+            val m = art(things, k, models, beat, detail)
+            if (m != null) {
+                if (!out.hasRoom(m.faces * 4, m.faces * 6)) continue
+                val kingdom = things[o + 8].toInt(); val skin = things[o + 9].toInt()
+                out.model(m, x, y, z, things[o + 4], things[o + 5], things[o + 6]) { models.color(it, kingdom, skin) }
+                continue
+            }
+            if (!out.hasRoom(40, 60)) return
+            when (things[o + 10].toInt()) {
+                UNIT -> { out.box(x, y, z, 0.25f, 0.6f, FUR); out.box(x, y + 0.6f, z, 0.2f, 0.35f, SKIN) }
+                1 -> { out.box(x, y, z, 0.3f, 2f, TRUNK, lid = false); out.pyramid(x, y + 1.4f, z, 1.6f, 3.6f, mix(ground, LEAF)) }
+                2, 5, 6 -> out.pyramid(x, y, z, 0.5f, 0.9f, mix(ground, SPROUT))
+                11 -> { out.box(x, y, z, 1.6f, 2f, PLASTER, lid = false); out.pyramid(x, y + 2f, z, 2f, 1.8f, THATCH) }
+                else -> out.box(x, y, z, 0.6f, 0.7f, STONE)
             }
         }
     }
 
-    private fun unit(out: MeshBuilder, x: Float, y: Float, z: Float, size: Int, color: Int, grow: Float) {
-        val s = (if (size >= 17) 3f else 0.4f + size * 0.045f) * grow
-        out.box(x, y, z, 0.3f * s, 0.9f * s, if (color != 0) color else FUR)
-        out.box(x, y + 0.9f * s, z, 0.24f * s, 0.45f * s, SKIN)
+    private fun art(things: FloatArray, k: Int, models: Models, beat: Int, level: Int): Sculpture? {
+        val id = things[k * ITEM + 3].toInt()
+        return if (id < 0 || id >= models.size) null else models.sculpture(id, things[k * ITEM + 7].toInt(), beat + k, level)
+    }
+
+    /** Fire on burning tiles, then drops, projectiles and blasts. [beat] makes flames flicker. */
+    fun effects(t: Terrain, things: FloatArray, beat: Int, out: MeshBuilder) {
+        out.clear()
+        val half = t.n * t.step / 2f
+        for (j in 0 until t.n) for (i in 0 until t.n) {
+            if (!t.burning(i, j)) continue
+            if (!out.hasRoom(24, 24)) return
+            val x = (i + 0.5f) * t.step - half; val z = (j + 0.5f) * t.step - half
+            val lick = 0.75f + (noise(i + beat * 7, j - beat * 3) and 7) * 0.08f
+            out.pyramid(x, t.height(i, j), z, 0.42f * t.step, 0.9f * lick, FLAME)
+            out.pyramid(x, t.height(i, j) + 0.1f, z, 0.22f * t.step, 1.2f * lick, CORE)
+        }
+        for (k in 0 until things.size / 6) {
+            if (!out.hasRoom(40, 60)) return
+            val x = things[k * 6] - t.centerX; val z = things[k * 6 + 1] - t.centerY
+            val y = max(0f, t.ground(things[k * 6], things[k * 6 + 1])) + things[k * 6 + 2]
+            val color = things[k * 6 + 5].toInt()
+            when (things[k * 6 + 3].toInt()) {
+                201 -> out.box(x, y, z, 0.15f, 0.3f, color)
+                202 -> out.box(x, y + 0.4f, z, 0.1f, 0.2f, color)
+                203 -> {
+                    val s = 0.8f + 1.6f * things[k * 6 + 4]
+                    out.box(x, y, z, 0.7f * s, 0.8f * s, color)
+                    out.pyramid(x, y, z, s, 1.7f * s, CORE)
+                }
+            }
+        }
     }
 
     fun cursor(out: MeshBuilder) {
@@ -205,6 +272,7 @@ object DioramaMesher {
     }
 
     const val UNIT = 100
+    const val ITEM = 11
     private fun bgr(rgb: Int) = (rgb and 0xFF00) or (rgb shr 16) or ((rgb and 255) shl 16)
     private val TRUNK = bgr(0x6B4A2E)
     private val LEAF = bgr(0x2F6B2C)
@@ -212,8 +280,9 @@ object DioramaMesher {
     private val STONE = bgr(0x8C8A86)
     private val PLASTER = bgr(0xD9C7A0)
     private val THATCH = bgr(0xA8763E)
-    private val NEST = bgr(0x5B3A66)
     private val FUR = bgr(0x9C6B45)
     private val SKIN = bgr(0xE8B98C)
+    private val FLAME = bgr(0xF0641E)
+    private val CORE = bgr(0xFFD84A)
     private val EMBER = bgr(0xE5813B)
 }

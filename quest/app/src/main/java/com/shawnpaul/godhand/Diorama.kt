@@ -33,6 +33,7 @@ import kotlin.math.ceil
 class Diorama(
     private val scene: Scene,
     private val objects: SceneObjectSystem,
+    private val models: Models,
     private val watch: (x0: Int, y0: Int, step: Int, n: Int) -> Unit,
 ) {
     private inner class Live(name: String, vertices: Int, indices: Int, material: SceneMaterial) {
@@ -78,15 +79,21 @@ class Diorama(
     private val chunks = List(CHUNKS * CHUNKS) {
         Live("chunk$it", DioramaMesher.CHUNK_VERTICES, DioramaMesher.CHUNK_INDICES, material)
     }
-    private val plants = Live("plants", PLANT_VERTICES, PLANT_VERTICES * 3 / 2, material)
+    // Split into plots so one growing tree doesn't resend a whole forest.
+    private val plants = List(PLOTS * PLOTS) { Live("plot$it", PLOT_VERTICES, PLOT_VERTICES * 3 / 2, material) }
     private val units = Live("units", UNIT_VERTICES, UNIT_VERTICES * 3 / 2, material)
+    private val effects = Live("effects", EFFECT_VERTICES, EFFECT_VERTICES * 3 / 2, material)
     private val cursor = Live("cursor", 128, 192, material)
-    private val all = chunks + plants + units
+    private val all = chunks + plants + units + effects
     private val catcher: Entity = Entity.create(
         Transform(), Scale(), Visible(false), Hittable(MeshCollision.LineTest_IgnoreVisible))
 
     private val chunkBuilder = MeshBuilder(DioramaMesher.CHUNK_VERTICES, DioramaMesher.CHUNK_INDICES)
-    private val thingBuilder = MeshBuilder(PLANT_VERTICES, PLANT_VERTICES * 3 / 2)
+    private val thingBuilder = MeshBuilder(PLOT_VERTICES, PLOT_VERTICES * 3 / 2)
+    private val plotHashes = IntArray(PLOTS * PLOTS)
+    // Each builder matches its mesh: a bigger one could overrun the mesh it feeds.
+    private val unitBuilder = MeshBuilder(UNIT_VERTICES, UNIT_VERTICES * 3 / 2)
+    private val effectBuilder = MeshBuilder(EFFECT_VERTICES, EFFECT_VERTICES * 3 / 2)
     private val uploads = ConcurrentLinkedQueue<Pair<Live, Built>>()
     private val chunkHashes = IntArray(CHUNKS * CHUNKS)
     @Volatile private var terrain: Terrain? = null
@@ -101,7 +108,7 @@ class Diorama(
     private var centerY = 0f
     private var extent = 0f
     private var asked = Triple(-1, -1, -1)
-    private var tick = 0
+    @Volatile private var tick = 0
     private var askedAt = 0
     private var hit: Vector3? = null
     private var hitAt = -100
@@ -150,21 +157,57 @@ class Diorama(
         terrain = t
     }
 
-    fun onBuildings(data: String, x0: Int, y0: Int, step: Int, n: Int) = things(plants, data, x0, y0, step, n)
+    private fun floats(data: String) =
+        ByteBuffer.wrap(Base64.decode(data, Base64.DEFAULT)).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            .let { raw -> FloatArray(raw.remaining()).also(raw::get) }
+
+    private fun current(x0: Int, y0: Int, step: Int, n: Int) =
+        terrain?.takeIf { it.x0 == x0 && it.y0 == y0 && it.step == step && it.n == n }
+
+    // At whole-map zoom a pixel is a fraction of a millimetre, so half detail looks the same.
+    private fun detail(t: Terrain) = if (t.step > 1) 1 else 0
+
+    @Synchronized fun onBuildings(data: String, x0: Int, y0: Int, step: Int, n: Int) {
+        val t = current(x0, y0, step, n) ?: return
+        val items = floats(data)
+        val size = DioramaMesher.ITEM
+        val plot = n * step / PLOTS.toFloat()
+        val groups = (0 until items.size / size).groupBy { k ->
+            val px = ((items[k * size] - x0) / plot).toInt().coerceIn(0, PLOTS - 1)
+            val py = ((items[k * size + 1] - y0) / plot).toInt().coerceIn(0, PLOTS - 1)
+            py * PLOTS + px
+        }
+        val region = (x0 * 31 + y0) * 31 + step * 1000 + n
+        for (p in plants.indices) {
+            val members = groups[p].orEmpty()
+            val part = FloatArray(members.size * size) { items[members[it / size] * size + it % size] }
+            val h = part.contentHashCode() * 31 + region
+            if (h == plotHashes[p]) continue
+            plotHashes[p] = h
+            DioramaMesher.things(t, part, models, 0, detail(t), thingBuilder)
+            uploads.removeIf { it.first === plants[p] }
+            uploads.add(plants[p] to thingBuilder.built(t.centerX, t.centerY))
+        }
+    }
+
     fun onUnits(data: String, x0: Int, y0: Int, step: Int, n: Int) = things(units, data, x0, y0, step, n)
+    fun onEffects(data: String, x0: Int, y0: Int, step: Int, n: Int) = things(effects, data, x0, y0, step, n)
 
     @Synchronized private fun things(into: Live, data: String, x0: Int, y0: Int, step: Int, n: Int) {
-        val t = terrain?.takeIf { it.x0 == x0 && it.y0 == y0 && it.step == step && it.n == n } ?: return
-        val raw = ByteBuffer.wrap(Base64.decode(data, Base64.DEFAULT)).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-        DioramaMesher.things(t, FloatArray(raw.remaining()).also(raw::get), thingBuilder)
-        uploads.add(into to thingBuilder.built(t.centerX, t.centerY))
+        val t = current(x0, y0, step, n) ?: return
+        val items = floats(data)
+        if (into === effects) DioramaMesher.effects(t, items, tick / 6, effectBuilder)
+        else DioramaMesher.things(t, items, models, tick / STRIDE, detail(t), unitBuilder)
+        val from = if (into === effects) effectBuilder else unitBuilder
+        uploads.removeIf { it.first === into }
+        uploads.add(into to from.built(t.centerX, t.centerY))
     }
 
     fun worldSize(w: Int, h: Int) {
         if (w == worldW && h == worldH) return
         worldW = w; worldH = h
         centerX = w / 2f; centerY = h / 2f
-        extent = minOf(maxOf(w, h).toFloat(), 220f)
+        extent = maxOf(w, h).toFloat()
         asked = Triple(-1, -1, -1)
     }
 
@@ -190,7 +233,7 @@ class Diorama(
     }
 
     fun zoom(ratio: Float) {
-        if (extent > 0f) extent = (extent / ratio).coerceIn(48f, maxOf(worldW, worldH).toFloat())
+        if (extent > 0f) extent = (extent / ratio).coerceIn(16f, maxOf(worldW, worldH).toFloat())
     }
 
     fun turn(degrees: Float) { yaw += degrees }
@@ -254,18 +297,22 @@ class Diorama(
             // Dropped uploads were already hashed as sent, so the next terrain must resend every chunk.
             rebuild = true
             uploads.clear()
+            plotHashes.fill(0)
             watch(x0, y0, step, n)
         }
     }
 
     companion object {
-        const val SIZE = 0.85f
-        private const val CHUNKS = 4
-        private const val CEILING = 0.09f
+        const val SIZE = 1f
+        private const val CHUNKS = 6
+        private const val PLOTS = 4
+        private const val STRIDE = 12
+        private const val CEILING = 0.12f
         private const val REACH = 0.25f
         private const val MARCH = 1200
         private const val UPLOADS_PER_FRAME = 4
-        private const val PLANT_VERTICES = 170_000
-        private const val UNIT_VERTICES = 60_000
+        private const val PLOT_VERTICES = 60_000
+        private const val EFFECT_VERTICES = 40_000
+        private const val UNIT_VERTICES = 120_000
     }
 }

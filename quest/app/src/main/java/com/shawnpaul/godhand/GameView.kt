@@ -19,6 +19,11 @@ interface WorldFeed {
     fun terrain(data: String, x0: Int, y0: Int, step: Int, n: Int)
     fun buildings(data: String, x0: Int, y0: Int, step: Int, n: Int)
     fun units(data: String, x0: Int, y0: Int, step: Int, n: Int)
+    fun effects(data: String, x0: Int, y0: Int, step: Int, n: Int)
+    fun fps(value: Int)
+    /** Number for a piece of the game's art, or -1 when there is no model for it. */
+    fun model(key: String): Int
+    fun palette(colors: IntArray): Int
 }
 
 /** Hosts the game page. Pointer events are handed to [onPointer] instead of the page, so hands stay in charge. */
@@ -125,6 +130,18 @@ class GameView(
 
         @JavascriptInterface fun onUnits(data: String, x0: Int, y0: Int, step: Int, n: Int) =
             feed.units(data, x0, y0, step, n)
+
+        @JavascriptInterface fun onEffects(data: String, x0: Int, y0: Int, step: Int, n: Int) =
+            feed.effects(data, x0, y0, step, n)
+
+        @JavascriptInterface fun model(key: String): Int = feed.model(key)
+
+        @JavascriptInterface fun palette(colors: String): Int =
+            feed.palette(colors.split(',').map { it.toInt() }.toIntArray())
+
+        @JavascriptInterface fun onFps(value: Int) = feed.fps(value)
+
+        @JavascriptInterface fun mods(): String = org.json.JSONArray(files.mods()).toString()
 
         @JavascriptInterface fun onWorld() {
             post { worldReady = true; card.status("The world is yours."); card.hideAfter(2500) }

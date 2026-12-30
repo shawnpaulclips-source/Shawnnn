@@ -2,9 +2,11 @@ package com.shawnpaul.godhand
 
 import android.os.Bundle
 import com.meta.spatial.core.Entity
+import com.meta.spatial.core.PerformanceLevel
 import com.meta.spatial.core.Pose
 import com.meta.spatial.core.Quaternion
 import com.meta.spatial.core.SpatialFeature
+import com.meta.spatial.core.SpatialSDKExperimentalAPI
 import com.meta.spatial.core.Vector3
 import com.meta.spatial.runtime.ReferenceSpace
 import com.meta.spatial.toolkit.AppSystemActivity
@@ -23,6 +25,7 @@ class MainActivity : AppSystemActivity(), DockActions, WorldFeed {
     private enum class View(val next: String) { WORLD("Table view"), TABLE("Wall view"), WALL("3D world") }
 
     private lateinit var files: GameFiles
+    private val models by lazy { files.models() }
     private var game: GameView? = null
     private var dock: DockView? = null
     private var board: Entity? = null
@@ -58,13 +61,17 @@ class MainActivity : AppSystemActivity(), DockActions, WorldFeed {
         ),
     )
 
+    @OptIn(SpatialSDKExperimentalAPI::class)
     override fun onSceneReady() {
         super.onSceneReady()
         scene.setReferenceSpace(ReferenceSpace.LOCAL_FLOOR)
         scene.enablePassthrough(showRoom)
+        // Quest 3 can hold high clocks all session. The GPU half of that is only granted while the room is hidden.
+        spatial.setPerformanceLevel(PerformanceLevel.SUSTAINED_HIGH)
+        scene.setPreferredDisplayRate(72f)
         board = Entity.create(Panel(R.id.game_panel), Transform(), Scale())
         tray = Entity.create(Panel(R.id.dock_panel), Transform(), Scale())
-        diorama = Diorama(scene, systemManager.findSystem<SceneObjectSystem>()) { x0, y0, step, n ->
+        diorama = Diorama(scene, systemManager.findSystem<SceneObjectSystem>(), models) { x0, y0, step, n ->
             runOnUiThread { game?.world("watch($x0,$y0,$step,$n)") }
         }.also { it.show(true) }
         recenter()
@@ -74,6 +81,11 @@ class MainActivity : AppSystemActivity(), DockActions, WorldFeed {
     override fun terrain(data: String, x0: Int, y0: Int, step: Int, n: Int) { diorama?.onTerrain(data, x0, y0, step, n) }
     override fun buildings(data: String, x0: Int, y0: Int, step: Int, n: Int) { diorama?.onBuildings(data, x0, y0, step, n) }
     override fun units(data: String, x0: Int, y0: Int, step: Int, n: Int) { diorama?.onUnits(data, x0, y0, step, n) }
+
+    override fun effects(data: String, x0: Int, y0: Int, step: Int, n: Int) { diorama?.onEffects(data, x0, y0, step, n) }
+    override fun model(key: String) = models.id(key)
+    override fun palette(colors: IntArray) = models.palette(colors)
+    override fun fps(value: Int) = runOnUiThread { dock?.fps(value) }
 
     override fun onSceneTick() {
         super.onSceneTick()
@@ -125,6 +137,23 @@ class MainActivity : AppSystemActivity(), DockActions, WorldFeed {
         game?.js("type('$quoted')")
     }
 
+    override fun arm(what: String) { hands.armed = what }
+
+    override fun speed(notches: Int) { game?.js("modWheel('Control','ControlLeft',17,$notches)") }
+
+    override fun brush(notches: Int) { game?.js("modWheel('Alt','AltLeft',18,$notches)") }
+
+    override fun toggleWalk(): String {
+        if (!hands.walking && hands.armed != "possess") {
+            hands.armed = "possess"
+            return "Release"
+        }
+        if (hands.walking) key("g", "KeyG", 71)
+        hands.armed = null
+        hands.walking = false
+        return "Possess"
+    }
+
     override fun nextView(): String {
         view = View.entries[(view.ordinal + 1) % View.entries.size]
         size = when (view) { View.WORLD -> SCREEN_SCALE; View.TABLE -> TABLE_SCALE; View.WALL -> WALL_SCALE }
@@ -163,7 +192,7 @@ class MainActivity : AppSystemActivity(), DockActions, WorldFeed {
         const val BOARD_W = 1.6f
         const val BOARD_H = 0.9f
         const val DOCK_W = 1.0f
-        const val DOCK_H = 0.17f
+        const val DOCK_H = 0.25f
         const val SCREEN_SCALE = 0.62f
         const val TABLE_SCALE = 0.6f
         const val WALL_SCALE = 1.4f

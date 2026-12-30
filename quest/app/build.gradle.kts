@@ -10,9 +10,15 @@ android {
         applicationId = "com.shawnpaul.godhand"
         minSdk = 32
         targetSdk = 32
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         ndk { abiFilters += "arm64-v8a" }
+    }
+    buildTypes {
+        release {
+            // Debuggable code runs far slower on the headset. Same key as debug builds, so either installs over the other.
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
     androidResources { noCompress += listOf("br", "") }
     compileOptions {
@@ -20,7 +26,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    lint { disable += "ExpiredTargetSdkVersion" }
+    lint { disable += "ExpiredTargetSdkVersion"; checkReleaseBuilds = false }
 }
 
 val spatial = "0.15.0"

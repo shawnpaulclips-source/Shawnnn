@@ -25,6 +25,10 @@ interface DockActions {
     fun toggleRoom(): String
     fun cycleSharpness(): String
     fun credits()
+    fun arm(what: String)
+    fun speed(notches: Int)
+    fun brush(notches: Int)
+    fun toggleWalk(): String
 }
 
 @SuppressLint("ViewConstructor", "SetTextI18n")
@@ -32,6 +36,11 @@ class DockView(context: Context, private val actions: DockActions) : LinearLayou
     /** True while a hand is pressing the dock, so that pinch isn't also read as a world grab. */
     @Volatile var touched = false
         private set
+
+    private val meter = TextView(context).apply { text = "-- fps"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(Ink.dust) }
+
+    /** Shows how fast the game itself is running. */
+    fun fps(value: Int) { meter.text = "$value fps" }
 
     init {
         orientation = VERTICAL
@@ -46,6 +55,17 @@ class DockView(context: Context, private val actions: DockActions) : LinearLayou
             typing(),
         )
         row(
+            button("Inspect") { actions.arm("inspect") },
+            button("Slower") { actions.speed(-1) },
+            button("Faster") { actions.speed(1) },
+            button("Brush -") { actions.brush(-1) },
+            button("Brush +") { actions.brush(1) },
+            button("Follow") { actions.arm("follow") },
+            button("Possess") { it.text = actions.toggleWalk() },
+            button("Jump") { actions.key(" ", "Space", 32) },
+            button("Hide UI") { actions.key("h", "KeyH", 72) },
+        )
+        row(
             button("Table view") { it.text = actions.nextView() },
             button("Smaller") { actions.resize(1 / 1.15f) },
             button("Bigger") { actions.resize(1.15f) },
@@ -53,6 +73,7 @@ class DockView(context: Context, private val actions: DockActions) : LinearLayou
             button("Hide room") { it.text = actions.toggleRoom() },
             button("Balanced") { it.text = actions.cycleSharpness() },
             button("Credits") { actions.credits() },
+            meter,
         )
     }
 

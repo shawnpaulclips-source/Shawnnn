@@ -33,6 +33,20 @@ class HandControl(private val send: (String) -> Unit, private val world: (String
     private var painting = false
     private var pinchedElsewhere = false
     private var lastTile: Pair<Int, Int>? = null
+    private var altHeld = false
+    private var walkFrom = Vector3(0f)
+
+    /** While set, the left hand steers a possessed creature instead of moving the world. */
+    var walking = false
+        set(value) { field = value; send("walk(0,0)") }
+
+    /** "inspect", "follow" or "possess": what the next right pinch does to the creature it points at. */
+    var armed: String? = null
+
+    private fun takeArmed(): String? = armed?.also {
+        armed = null
+        if (it == "possess") walking = true
+    }
 
     fun pointer(kind: Touch, u: Float, v: Float) { queue.add(Pointer(kind, u, v)) }
 
@@ -53,11 +67,16 @@ class HandControl(private val send: (String) -> Unit, private val world: (String
             mode == Mode.ZOOM && (leftPinch || rightPinch) -> Mode.ZOOM
             leftPinch && leftAt != null -> Mode.PAN
             else -> Mode.POINT
-        }
+        }.let { if (walking) Mode.POINT else it }
         if (next != mode) enter(next, leftAt, rightAt, diorama != null)
         if (queue.isEmpty()) boardIdle++ else boardIdle = 0
         diorama?.ignoredHand = body?.leftHand
         if (diorama != null) point(diorama, rightAt, rightPinch)
+
+        if (walking) walk(board, leftPinch, leftAt, left)
+        val alt = right and (ButtonBits.ButtonB or ButtonBits.ButtonSqueezeR) != 0
+        if (alt && !altHeld) lastTile?.takeIf { diorama != null }?.let { world("pick(${it.first},${it.second},'inspect')") } ?: send("alt()")
+        altHeld = alt
 
         when (mode) {
             Mode.POINT -> drain()
@@ -95,11 +114,26 @@ class HandControl(private val send: (String) -> Unit, private val world: (String
         if (pinch && !painting && (tile == null || pressed)) pinchedElsewhere = true
         if (!pinch) stopPainting()
         else if (tile != null && !pinchedElsewhere && (!painting || tile != lastTile)) {
+            takeArmed()?.let {
+                pinchedElsewhere = true
+                world("pick(${tile.first},${tile.second},'$it')")
+                return
+            }
             painting = true
             world("press(${tile.first},${tile.second})")
         }
         if (!pinch && tile != null && tile != lastTile) world("hover(${tile.first},${tile.second})")
         lastTile = tile
+    }
+
+    private fun walk(board: Pose, pinch: Boolean, at: Vector3?, buttons: Int) {
+        if (!pinch || at == null) walkFrom = at ?: walkFrom
+        val pull = if (pinch && at != null) at - walkFrom else Vector3(0f)
+        val flat = Vector3(board.forward().x, 0f, board.forward().z).normalize()
+        fun stick(plus: Int, minus: Int) = (if (buttons and plus != 0) 1f else 0f) - (if (buttons and minus != 0) 1f else 0f)
+        val dx = pull.dot(board.right()) / WALK_REACH + stick(ButtonBits.ButtonThumbLR, ButtonBits.ButtonThumbLL)
+        val dy = (pull.dot(flat) + pull.y) / WALK_REACH + stick(ButtonBits.ButtonThumbLU, ButtonBits.ButtonThumbLD)
+        send("walk($dx,$dy)")
     }
 
     private fun stopPainting() {
@@ -131,7 +165,12 @@ class HandControl(private val send: (String) -> Unit, private val world: (String
             val p = queue.poll() ?: break
             when (p.kind) {
                 Touch.MOVE -> hover = p
-                Touch.DOWN -> { hover = null; pressed = true; send("down(${p.u},${p.v})") }
+                Touch.DOWN -> {
+                    hover = null
+                    val pick = takeArmed()
+                    if (pick != null) send("pick(${p.u},${p.v},'$pick')")
+                    else { pressed = true; send("down(${p.u},${p.v})") }
+                }
                 Touch.UP -> {
                     hover?.let { send("move(${it.u},${it.v})") }
                     hover = null
@@ -159,6 +198,7 @@ class HandControl(private val send: (String) -> Unit, private val world: (String
     private companion object {
         const val PAN_GAIN = 1.4f
         const val ZOOM_GAIN = 7f
+        const val WALK_REACH = 0.08f
         const val STICK_REPEAT = 8
         const val BOARD_IDLE_TICKS = 6
     }
