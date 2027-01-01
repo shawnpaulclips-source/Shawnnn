@@ -57,6 +57,20 @@ func _ready() -> void:
 	await steps(120)
 	await snap("6_kneeling", Vector3(1.5, 1.3, 1.5) + who.global_position, Vector3(0, 0.6, 0) + who.global_position)
 	who.visible = false
+	var mad := Survivor.new()
+	mad.armed = 0
+	mad.temper = Survivor.Temper.VIOLENT
+	room.spawn(mad, Vector3(0, 0, -1.5))
+	main.player.place(Transform3D(Basis.IDENTITY, Vector3(0, 0, 2.2)))
+	for i in 400:
+		await get_tree().physics_frame
+		if mad._swing > 0.38:
+			break
+	await snap("8_violent", mad.global_position + Vector3(1.3, 1.4, 0.9), mad.global_position + Vector3(0, 1.1, 0.2))
+	mad.go_out(60.0)
+	await steps(200)
+	await snap("9_out_cold", mad.sim.pos[&"Chest"] + Vector3(1.0, 1.5, 1.3), mad.sim.pos[&"Chest"])
+	mad.visible = false
 	var dead: Zombie = room.spawn(Zombie.new(), Vector3(-1.3, 0, -1.5))
 	dead.target = null
 	dead.wake()

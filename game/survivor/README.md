@@ -1,14 +1,27 @@
 # The survivor and the metal bars
 
-    spawn(Game.make("survivor/survivor"), position, yaw)   # from a Level, once per game
-    add_child(Game.make("survivor/metal_bar"))             # an Item, 1 m long, place as many as you like
+    var s: Survivor = Game.make("survivor/survivor")
+    s.id = &"house_12"                          # remembered by this, so give each home its own
+    s.temper = Survivor.Temper.TRICKSTER        # optional, random otherwise
+    spawn(s, position, yaw)                     # from a Level
+    add_child(Game.make("survivor/metal_bar"))  # an Item, 1 m long
 
-Only one survivor ever exists. Once they are captive, a partner, dead or left behind, a second one removes itself, so
-a level can spawn them without checking. `armed` is -1 random, 0 no, 1 yes, set before adding.
+All adults. Someone already captive, a partner, dead or left behind removes themselves when spawned again, so a level can
+spawn everybody without checking. Keep to three loaded near the player. `armed` is -1 random, 0 no, 1 yes.
 A captive or partner who is near you and following comes along to the next level by themselves, with their bars and sack.
 
-`Game.flags[&"survivor"]` is `&"free"`, `&"captive"`, `&"partner"`, `&"dead"` or `&"left"`.
-`survivor.fear` and `survivor.trust` run 0 to 1. Any `Zombie` may hunt the survivor by having `target` set to them.
+| Temper | How they are |
+| --- | --- |
+| `LONER` | Warns you off. Runs if unarmed |
+| `VIOLENT` | Shoots, or charges with a knife. Gives up to a gun from a distance, then jumps you if you walk up without aiming |
+| `SOUR` | Needles you. Makes you wait for every order, and sometimes hides what they find |
+| `FRIENDLY` | Comes over with a gift and stays |
+| `TRICKSTER` | The same, then robs your pack once your back is turned |
+
+`Survivor.state_of(id)` is empty, `&"free"`, `&"captive"`, `&"partner"`, `&"dead"` or `&"left"`, and `Survivor.count(state)`
+counts them. `fear` and `trust` run 0 to 1. Any `Zombie` may hunt a survivor by having `target` set to them: they are in group
+`people` and have `hurt(amount, from)`. Hurt while dead or out cold, they are bitten into and emit `eaten(by)`.
+`go_out(seconds)` and `is_out()` are for being unconscious, and `bandaged(joint)` tells them someone helped.
 
 ## What the player does
 
@@ -20,6 +33,9 @@ A captive or partner who is near you and following comes along to the next level
 | Tie with a bar | Press it on wrists, ankles or chest. Take the other end and bring your hands together, or hold the trigger |
 | Tie to a post | Do the same beside something thin and fixed, up to 18 cm thick |
 | Take a bar off | Make a fist on it and hold the trigger |
+| Knock them out | Two or three hard hits to the head. Keep going and the skull gives way |
+| Feed them to a zombie | Drag them to one while they are out |
+| Patch them up | Hand them a bandage |
 | Stay | Flat palm toward them, fingers up |
 | Follow | Scoop an open hand toward yourself twice |
 | Fetch, search, bait | Point a fist, finger off the trigger, at an item, a place, or a zombie |

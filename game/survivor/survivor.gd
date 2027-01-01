@@ -1,11 +1,23 @@
 class_name Survivor
 extends Zombie
-## The one living person in the wasteland. Armed, they hold you off. Caught
+## A living person in the wasteland. Armed, they hold you off. Caught
 ## without a weapon, or before they can aim, they freeze with their hands up.
 ## Metal bars make them a captive who follows, waits, carries, searches and
 ## distracts the dead. Fear makes them obey, trust makes them stay.
 
-enum Mood { ROAM, GUARD, YIELD, RUN, CAPTIVE, PARTNER }
+## Another body took a bite out of them while they lay there, dead or out cold.
+signal eaten(by: Zombie)
+
+enum Mood { ROAM, GUARD, YIELD, RUN, CAPTIVE, PARTNER, CHARGE }
+## Loners keep you away. Violent ones come for you, and fake giving up. Sour ones
+## needle you and drag their feet. Friendly ones mean it. Tricksters act friendly
+## until your back is turned.
+enum Temper { RANDOM = -1, LONER, VIOLENT, SOUR, FRIENDLY, TRICKSTER }
+
+const TEMPER_ODDS: Array[float] = [0.25, 0.25, 0.2, 0.12, 0.18]
+const GUN_ODDS: Array[float] = [0.5, 0.5, 0.25, 0.3, 0.25]
+## Seconds a trickster plays along before looking for a chance.
+const PATIENCE := 45.0
 
 ## One is picked when the game starts and kept. Missing files use the stand-in.
 const BODIES: Array[String] = [
@@ -19,8 +31,10 @@ const SACK_LIMIT := 15.0
 const INFECTION_SECONDS := 600.0
 ## Seconds of work on one meal and drink.
 const HUNGER_SECONDS := 600.0
-const ARMED_CHANCE := 0.5
 
+## Who this is. The game remembers by it, so give each house its own.
+@export var id: StringName = &""
+@export var temper := Temper.RANDOM
 ## Set before adding. -1 picks at random, 0 unarmed, 1 armed.
 @export var armed := -1
 
@@ -31,6 +45,8 @@ var hunger := 0.0
 ## Follow, stay, fetch, search or bait.
 var order: StringName = &"follow"
 var gun: Item
+## A knife or the like, held when there is no gun.
+var blade_item: Item
 var rounds := 7
 var carried: Item
 var sack: Array[Item] = []
@@ -74,21 +90,36 @@ var _caption_left := 0.0
 var _voice: AudioStreamPlayer3D
 var _bag: Node3D
 var _signals := HandSignals.new()
+var _swing := 0.0
+var _scheme := 0.0
+var _greeted := false
+var _sulk := 0.0
+## You hurt or threatened them, so the smiling is over.
+var _grudge := false
+var _waiting_order: Array = []
+var _hiding := false
+var _daze := 0.0
+var _out_left := 0.0
 ## Places already searched, shared so leaving and coming back finds nothing new.
 static var _picked_clean: Dictionary[Vector3i, bool] = {}
 
 
 func _ready() -> void:
-	var known: StringName = Game.flags.get(&"survivor", &"")
-	# There is only ever one. Once met, they travel with you or stay where they fell.
-	if known in [&"captive", &"partner", &"dead", &"left"]:
+	if id == &"":
+		id = StringName("%s_%d_%d" % [Game.level.name if Game.level else &"", roundi(position.x), roundi(position.z)])
+	# Whoever was taken, killed or left somewhere does not come back with the level.
+	if state_of(id) in [&"captive", &"partner", &"dead", &"left"]:
 		process_mode = Node.PROCESS_MODE_DISABLED
 		queue_free()
 		return
-	if not Game.flags.has(&"survivor_body"):
-		Game.flags[&"survivor_body"] = BODIES.pick_random()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([id, Game.flags.get_or_add(&"survivor_seed", randi())])
+	if temper == Temper.RANDOM:
+		temper = dice.rand_weighted(PackedFloat32Array(TEMPER_ODDS)) as Temper
+	if armed < 0:
+		armed = 1 if dice.randf() < GUN_ODDS[temper] else 0
 	if body_glb == "":
-		body_glb = Game.flags[&"survivor_body"]
+		body_glb = BODIES[dice.randi() % BODIES.size()]
 	wounds.mortal = true
 	super._ready()
 	add_to_group("people")
@@ -97,10 +128,10 @@ func _ready() -> void:
 	_goal = _home
 	_look_alive()
 	_build_extras()
-	if armed < 0:
-		armed = 1 if randf() < ARMED_CHANCE else 0
 	if armed == 1:
 		_arm.call_deferred()
+	elif temper == Temper.VIOLENT:
+		_take_blade.call_deferred(Knife.new())
 	_note(&"free")
 	Game.level_changed.connect(_on_level)
 
@@ -181,8 +212,14 @@ func _arm() -> void:
 	take_gun(made if made is Item else StandinPistol.new())
 
 
+func _take_blade(new_blade: Item) -> void:
+	blade_item = new_blade
+	_attach(blade_item)
+
+
 ## Puts a gun in their right hand.
 func take_gun(new_gun: Item) -> void:
+	_drop_blade()
 	gun = new_gun
 	armed = 1
 	_attach(gun)
@@ -200,7 +237,7 @@ func _physics_process(dt: float) -> void:
 
 
 func is_calm() -> bool:
-	return mood != Mood.GUARD or mode == Mode.DEAD
+	return not mood in [Mood.GUARD, Mood.CHARGE] or mode == Mode.DEAD or is_out()
 
 
 func is_armed() -> bool:
@@ -216,6 +253,10 @@ func _think(dt: float) -> void:
 		super._think(dt)
 		_signals.marker.visible = false
 		return
+	if is_out():
+		_lie_there(dt)
+		return
+	_daze = maxf(0.0, _daze - dt * 0.05)
 	var real := dt / Engine.time_scale
 	sim.muscle = move_toward(sim.muscle, clampf(0.35 + wounds.blood, 0.0, 1.0), dt * 0.9)
 	_hurt_wait = maxf(0.0, _hurt_wait - dt)
@@ -237,6 +278,7 @@ func _think(dt: float) -> void:
 		Mood.GUARD: _guard(player, dt)
 		Mood.YIELD: _yield(player, dt, real)
 		Mood.RUN: _run(player, dt)
+		Mood.CHARGE: _charge(player, dt)
 		Mood.CAPTIVE, Mood.PARTNER: _serve(player, dt)
 
 
@@ -309,6 +351,18 @@ func _roam(player: Player, dt: float) -> void:
 		give_up()
 		return
 	if _seen > 0.35:
+		if temper in [Temper.FRIENDLY, Temper.TRICKSTER] and not _grudge:
+			_greet(player, dt)
+			return
+		if temper == Temper.SOUR and _angry == 0.0:
+			_needle(player, dt)
+			return
+		if temper == Temper.VIOLENT:
+			say(&"S27")
+			mood = Mood.GUARD if gun else Mood.CHARGE
+			_angry = 20.0
+			_winded = 0.0
+			return
 		if gun:
 			mood = Mood.GUARD
 			_warned = 0.0
@@ -328,6 +382,63 @@ func _roam(player: Player, dt: float) -> void:
 	if _go_to(_goal, WALK * 0.7, 0.4, dt):
 		_pause = randf_range(1.5, 5.0)
 		_goal = _home + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
+
+
+## Walks up smiling. The gift is real whether or not they are.
+func _greet(player: Player, dt: float) -> void:
+	say(&"S30" if temper == Temper.FRIENDLY else &"S31", 30.0)
+	if not _go_to(player.global_position, WALK, 1.7, dt):
+		return
+	mood = Mood.PARTNER
+	trust = maxf(trust, 0.6)
+	order = &"follow"
+	_scheme = 0.0
+	_note(&"partner")
+	if not _greeted and _can_carry():
+		_greeted = true
+		var gift := Props.ration() if randf() < 0.5 else Props.bottle()
+		get_parent().add_child(gift)
+		gift.global_position = hands_position()
+		hold(gift)
+		order = &"fetch"
+		_hold_out = 0.0
+
+
+## Stands there and makes remarks.
+func _needle(player: Player, dt: float) -> void:
+	_face(player.global_position, dt)
+	_move(0.0, dt)
+	if global_position.distance_to(player.global_position) < 8.0 and _clock - (_said.get(&"needle", -99.0) as float) > 13.0:
+		_said[&"needle"] = _clock
+		say([&"S34", &"S35", &"S36", &"S37"].pick_random(), 50.0)
+
+
+## Comes at you with a blade or bare hands. A gun stops them only from far off.
+func _charge(player: Player, dt: float) -> void:
+	var far := (player.global_position - global_position).length()
+	if _aimed > 0.25 and far > 3.0:
+		give_up()
+		return
+	if not bound.is_empty() or _unseen > 8.0:
+		mood = Mood.CAPTIVE if not bound.is_empty() else Mood.ROAM
+		return
+	_winded += dt
+	if far > 1.0:
+		_swing = maxf(0.0, _swing - dt)
+		_go_to(player.global_position, RUN if _winded < 8.0 else WALK * 1.3, 0.85, dt)
+		return
+	_face(player.global_position, dt)
+	_move(0.0, dt)
+	if sim.muscle < 0.6 or not grips.is_empty() or not wounds.arm_works("Right"):
+		_swing = 0.0
+		return
+	var before := _swing
+	_swing += dt
+	if before < 0.55 and _swing >= 0.55:
+		player.hurt(16.0 if blade_item else 8.0, sim.pos[&"UpperChest"])
+		Sfx.play(&"knife_stab" if blade_item else &"punch", player.camera.global_position)
+	if _swing > 1.15:
+		_swing = 0.0
 
 
 ## Runs for a dropped gun nobody else is closer to.
@@ -440,7 +551,7 @@ func give_up() -> void:
 		return
 	if mood != Mood.YIELD:
 		Sfx.play(&"hands_up", sim.pos[&"UpperChest"])
-		say(&"S25" if not bound.is_empty() else &"S02")
+		say(&"S25" if not bound.is_empty() else (&"S38" if temper == Temper.SOUR else &"S02"))
 		fear = minf(1.0, fear + 0.25)
 	mood = Mood.YIELD
 	_yield_left = NERVE
@@ -450,6 +561,13 @@ func _yield(player: Player, dt: float, real: float) -> void:
 	_face(player.global_position, dt)
 	_move(0.0, dt)
 	_gun_up = 0.0
+	# The violent ones only wait for you to come close and stop aiming.
+	if temper == Temper.VIOLENT and _aimed == 0.0 and bound.is_empty() and grips.is_empty() and _daze < 0.5 \
+			and global_position.distance_to(player.global_position) < 1.3 and not _bar_near():
+		say(&"S28")
+		mood = Mood.CHARGE
+		_winded = 0.0
+		return
 	# A bar going on, or a hand holding them, keeps them still as well as a gun.
 	if _aimed > 0.0 or not grips.is_empty() or _bar_near():
 		_yield_left = NERVE
@@ -464,6 +582,9 @@ func _yield(player: Player, dt: float, real: float) -> void:
 	elif gun:
 		mood = Mood.GUARD
 		_warned = 1.0
+	elif temper == Temper.VIOLENT:
+		mood = Mood.CHARGE
+		_winded = 0.0
 	else:
 		mood = Mood.RUN
 		_winded = 0.0
@@ -479,15 +600,20 @@ func _bar_near() -> bool:
 
 ## A bar only goes on someone who has given up, is held, or is knocked down.
 func resists_bar() -> bool:
-	return mode != Mode.DEAD and bound.is_empty() and mood != Mood.YIELD and mood != Mood.PARTNER \
+	return mode != Mode.DEAD and not is_out() and bound.is_empty() and mood != Mood.YIELD and mood != Mood.PARTNER \
 		and sim.muscle > 0.5 and grips.is_empty()
 
 
 func tied(zone: StringName) -> void:
 	if mode == Mode.DEAD:
 		return
-	if gun:
-		_drop_gun(Vector3.UP)
+	_drop_gun(Vector3.UP)
+	_drop_blade()
+	if is_out():
+		mood = Mood.CAPTIVE
+		order = &"follow"
+		_note(&"captive")
+		return
 	say(&"S05" if bound.size() == 1 else &"S06")
 	Sfx.play(&"captive_struggle", sim.pos[&"Chest"])
 	fear = minf(1.0, fear + 0.15)
@@ -568,11 +694,18 @@ func give_order(what: StringName, at := Vector3.ZERO, item: Item = null) -> void
 	if what == &"bait" and mood == Mood.CAPTIVE and fear < 0.5:
 		say(&"S14")
 		return
+	# Sour ones make you wait for it.
+	if temper == Temper.SOUR and _sulk == 0.0 and what != &"stay":
+		say(&"S39", 15.0)
+		_sulk = 2.5
+		_waiting_order = [what, at, item]
+		return
 	order = what
 	_task_at = at
 	_task_item = item
 	_returning = false
 	_found = false
+	_hiding = what == &"search" and (temper == Temper.TRICKSTER or (temper == Temper.SOUR and randf() < 0.5))
 	_work = 0.0
 	if what == &"bait":
 		say(&"S14")
@@ -586,15 +719,27 @@ func _serve(player: Player, dt: float) -> void:
 	var far := global_position.distance_to(player.global_position)
 	if far < 15.0:
 		var heard := _signals.read(player, self, dt / Engine.time_scale)
-		if not heard.is_empty():
+		if not heard.is_empty() and (heard.order in [&"stay", &"follow"] or _nearest_helper(player)):
 			give_order(heard.order, heard.get("at", Vector3.ZERO), heard.get("item"))
 	else:
 		_signals.marker.visible = false
 	_take_offers(player)
 	_think_escape(player, far, dt)
-	if mood == Mood.RUN:
+	if mood == Mood.PARTNER:
+		_think_partner(player, far, dt)
+	if not mood in [Mood.CAPTIVE, Mood.PARTNER]:
 		return
-	if (_aimed > 0.0 and mood == Mood.CAPTIVE) or _eating > 0.0:
+	if _sulk > 0.0:
+		_sulk -= dt
+		_wait(player, dt)
+		if _sulk <= 0.0 and not _waiting_order.is_empty():
+			_sulk = -1.0
+			give_order(_waiting_order[0], _waiting_order[1], _waiting_order[2])
+			_waiting_order.clear()
+			_sulk = 0.0
+		return
+	_sulk = 0.0
+	if _aimed > 0.0 or _eating > 0.0:
 		_face(player.global_position, dt)
 		_move(0.0, dt)
 		return
@@ -606,6 +751,68 @@ func _serve(player: Player, dt: float) -> void:
 		&"fetch": _fetch(player, dt)
 		&"search": _search(player, dt)
 		&"bait": _bait(dt)
+
+
+## One pointed order goes to one person, whoever is closest to you.
+func _nearest_helper(player: Player) -> bool:
+	var mine := global_position.distance_to(player.global_position)
+	for p in get_tree().get_nodes_in_group("people"):
+		if p is Survivor and p != self and p.mood in [Mood.CAPTIVE, Mood.PARTNER] and p._can_carry() and not p.is_out() \
+				and not p.is_dead() and p.global_position.distance_to(player.global_position) < mine:
+			return false
+	return true
+
+
+func _think_partner(player: Player, far: float, dt: float) -> void:
+	# Keep a gun on a friend and you will not have one.
+	if _aimed > 0.0:
+		say(&"S32", 12.0)
+		trust = maxf(0.0, trust - dt * 0.12)
+		if trust < 0.3:
+			give_up_as_friend()
+		return
+	if temper != Temper.TRICKSTER:
+		return
+	_scheme += dt
+	if _scheme < PATIENCE or far > 2.6 or carried or not _can_use_hands():
+		return
+	var eye := player.camera
+	if (-eye.global_basis.z).dot((sim.pos[&"Chest"] - eye.global_position).normalized()) < 0.2:
+		_rob(player)
+
+
+func give_up_as_friend() -> void:
+	mood = Mood.ROAM
+	trust = 0.0
+	_grudge = true
+	_note(&"free")
+	give_up()
+
+
+## Lifts what they can out of your pack and goes. Catch them to get it back.
+func _rob(player: Player) -> void:
+	_scheme = 0.0
+	var got := 0
+	if player.pack:
+		var loot := player.pack.contents.duplicate()
+		loot.sort_custom(func(a: Item, b: Item) -> bool: return a.is_in_group("food") and not b.is_in_group("food"))
+		for i: Item in loot:
+			if got < 2 and load_mass() + i.mass <= SACK_LIMIT:
+				player.pack.remove(i)
+				_stow(i)
+				got += 1
+	if got == 0:
+		return
+	Sfx.play(&"backpack_zip", player.back_position(), -6.0)
+	trust = 0.0
+	_grudge = true
+	temper = Temper.LONER
+	_note(&"free")
+	mood = Mood.RUN
+	_winded = 0.0
+	get_tree().create_timer(2.0).timeout.connect(func() -> void:
+		if is_instance_valid(self) and mood == Mood.RUN:
+			say(&"S33"))
 
 
 func _follow(player: Player, far: float, dt: float) -> void:
@@ -643,7 +850,7 @@ func _fetch(player: Player, dt: float) -> void:
 func _search(player: Player, dt: float) -> void:
 	if _returning:
 		if _go_to(player.global_position, WALK * 1.3, 1.5, dt):
-			say(&"S09" if _found else &"S21")
+			say(&"S09" if _found and not _hiding else &"S21")
 			order = &"follow"
 		return
 	if carried:
@@ -796,7 +1003,7 @@ func hands_position() -> Vector3:
 func _is_loose(i: Item) -> bool:
 	return i != null and is_instance_valid(i) and i.is_inside_tree() and i.is_in_group("items") \
 		and i.held_by == null and i.pack == null and not i is Backpack and not i.has_meta("sheathed") \
-		and i != carried and i != gun and not sack.has(i) and i.mass <= 12.0
+		and i != carried and i != gun and i != blade_item and not sack.has(i) and i.mass <= 12.0
 
 
 func _nearest_loose(at: Vector3) -> Item:
@@ -903,12 +1110,21 @@ func unpack() -> Item:
 func _follow_gear() -> void:
 	if gun and gun.held_by == null:
 		gun.global_transform = _gun_seat()
+	if blade_item and blade_item.held_by == null:
+		blade_item.global_transform = _blade_seat()
 	if carried and carried.held_by == null:
 		carried.global_transform = Transform3D(global_basis, hands_position() + global_basis.z * 0.06 + Vector3(0, 0.03, 0))
 	var turn: Basis = _turns.get(&"UpperChest", global_basis)
 	_bag.global_transform = Transform3D(turn, sim.pos[&"Chest"].lerp(sim.pos[&"UpperChest"], 0.6) - turn.z * 0.19)
 	for i in sack:
 		i.global_position = _bag.global_position
+
+
+func _blade_seat() -> Transform3D:
+	var fist := sim.pos.get(&"RightHandEnd", sim.pos[&"Chest"]) as Vector3
+	var wrist := sim.pos.get(&"RightHand", fist) as Vector3
+	var dir := (global_basis.z + Vector3(0, -0.5 if _swing > 0.0 else 0.4, 0)).normalized()
+	return Transform3D(Basis.looking_at(dir, Vector3.UP), wrist.lerp(fist, 0.6))
 
 
 func _gun_seat() -> Transform3D:
@@ -934,6 +1150,17 @@ func _check_gear() -> void:
 		_let_go_item()
 		if order == &"fetch":
 			order = &"follow"
+	if blade_item:
+		if blade_item.held_by:
+			var theirs := blade_item
+			blade_item = null
+			_detach(theirs)
+			say(&"S03")
+			if mood == Mood.CHARGE:
+				mood = Mood.YIELD
+				_yield_left = NERVE
+		elif not wounds.arm_works("Right") or sim.muscle < 0.3:
+			_drop_blade()
 	if gun == null:
 		return
 	if gun.held_by:
@@ -959,6 +1186,14 @@ func _drop_gun(push: Vector3) -> void:
 		i.linear_velocity = push * 1.2
 		i.angular_velocity = Vector3(3, 1, 4)
 	Sfx.play(&"weapon_drop", i.global_position)
+
+
+func _drop_blade() -> void:
+	if blade_item:
+		var i := blade_item
+		blade_item = null
+		_detach(i)
+		Sfx.play(&"weapon_drop", i.global_position)
 
 
 ## Anything you hold out to their hands and let go of, they take.
@@ -997,7 +1232,7 @@ func receive(i: Item) -> void:
 		i.queue_free()
 		_bleeds.clear()
 		wounds.blood = minf(1.0, wounds.blood + 0.5)
-		trust = minf(1.0, trust + 0.2)
+		bandaged(&"UpperChest")
 	elif is_gun(i) and mood == Mood.PARTNER and gun == null and _can_use_hands():
 		rounds = 7
 		take_gun(i)
@@ -1010,13 +1245,21 @@ func receive(i: Item) -> void:
 
 # --- Being hurt ---------------------------------------------------------------
 
-## The dead call this when they reach them instead of you.
+## The dead call this when they reach them instead of you. Someone who cannot
+## fight back is eaten where they lie, and so is a corpse.
 func hurt(amount: float, from: Vector3) -> void:
-	if mode == Mode.DEAD:
-		return
-	wounds.blood -= amount * 0.008
+	var helpless := mode == Mode.DEAD or is_out()
+	if helpless:
+		_bite()
+		var eater := _eater_near(from)
+		if eater:
+			eaten.emit(eater)
+		if mode == Mode.DEAD:
+			return
+	wounds.blood -= amount * (0.02 if helpless else 0.008)
 	Gore.spray(sim.pos[&"UpperChest"], (from - sim.pos[&"UpperChest"]).normalized(), 0.4)
-	_cry()
+	if not helpless:
+		_cry()
 	if infected < 0.0 and randf() < 0.35:
 		infected = INFECTION_SECONDS
 		say(&"S13")
@@ -1024,6 +1267,83 @@ func hurt(amount: float, from: Vector3) -> void:
 		_die()
 	elif order == &"stay" or order == &"bait":
 		order = &"follow"
+
+
+## Takes a mouthful out of whatever is nearest the teeth.
+func _bite() -> void:
+	var joint: StringName = [&"Chest", &"Spine", &"UpperChest", &"LeftUpperArm", &"RightUpperLeg", &"LeftUpperLeg"].pick_random()
+	if not sim.has(joint) or wounds.is_gone(joint):
+		joint = &"Chest"
+	var plan := BodyPlan.PARTS[joint]
+	var at := model.rest[joint].lerp(model.rest[plan[0]], randf_range(0.2, 0.8)) \
+		+ Vector3(randf_range(-0.7, 0.7), 0, 1).normalized() * (plan[1] as float)
+	_add_wound(joint, at, at + Vector3(randfn(0, 0.02), randfn(0, 0.02), 0), randf_range(0.02, 0.035), 0.9)
+	var world := _part_transform(joint) * at
+	Gore.spray(world, Vector3.UP, 0.5)
+	Sfx.play(&"flesh_tear", world, -3.0)
+
+
+func _eater_near(from: Vector3) -> Zombie:
+	var best: Zombie = null
+	var near := 1.5
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e is Zombie and e != self and not e.is_dead() and e.head_position().distance_to(from) < near:
+			near = e.head_position().distance_to(from)
+			best = e
+	return best
+
+
+# --- Out cold -----------------------------------------------------------------
+
+## True while unconscious. The injury system keeps the time once it has one.
+func is_out() -> bool:
+	var shared: Variant = get("out_cold")
+	return _out_left > 0.0 or (shared is float and shared > 0.0)
+
+
+func go_out(seconds: float) -> void:
+	if mode == Mode.DEAD:
+		return
+	_out_left = maxf(_out_left, seconds)
+	_daze = 0.0
+	sim.muscle = 0.0
+	_speed = 0.0
+	_caption_left = 0.0
+	_signals.marker.visible = false
+	_drop_gun(Vector3.UP)
+	_drop_blade()
+	_let_go_item()
+
+
+func _lie_there(dt: float) -> void:
+	sim.muscle = 0.0
+	_way = Vector3.ZERO
+	_speed = 0.0
+	var drift := (sim.pos[&"Hips"] - global_position) * Vector3(1, 0, 1)
+	global_position += drift * minf(1.0, dt * 6.0)
+	_out_left -= dt
+	if is_out():
+		return
+	# Comes round slowly, and remembers who did it.
+	_out_left = 0.0
+	sim.muscle = 0.05
+	_angry = 0.0
+	if not bound.is_empty():
+		mood = Mood.CAPTIVE
+		say(&"S29")
+	else:
+		mood = Mood.YIELD if temper != Temper.VIOLENT else Mood.CHARGE
+		_yield_left = NERVE * 2.0
+		_winded = 0.0
+
+
+## Called when someone dresses a wound of theirs.
+func bandaged(_joint: StringName) -> void:
+	trust = minf(1.0, trust + 0.2)
+	_grudge = false
+	fear = maxf(0.0, fear - 0.1)
+	_angry = 0.0
+	say(&"S40", 20.0)
 
 
 func _cry() -> void:
@@ -1040,11 +1360,12 @@ func _harmed(how_much: float) -> void:
 	fear = minf(1.0, fear + 0.15 * how_much)
 	trust = maxf(0.0, trust - 0.2 * how_much)
 	_angry = 6.0
+	_grudge = true
 	if mood == Mood.PARTNER and trust < 0.3:
 		mood = Mood.RUN
 		_winded = 0.0
 	elif mood == Mood.ROAM:
-		mood = Mood.GUARD if gun else Mood.RUN
+		mood = Mood.GUARD if gun else (Mood.CHARGE if temper in [Temper.VIOLENT, Temper.SOUR] else Mood.RUN)
 		_winded = 0.0
 
 
@@ -1059,6 +1380,13 @@ func blunt(source: int, was: Vector3, now: Vector3, radius: float, heaviness: fl
 	var speed := super.blunt(source, was, now, radius, heaviness, open_hand, dt)
 	if speed > 0.0:
 		_harmed(clampf(speed * 0.2, 0.2, 1.0))
+		_swing = 0.0
+		if sim.has(&"HeadTop") and mode != Mode.DEAD and not is_out():
+			var on := Geometry3D.get_closest_point_to_segment(now, sim.pos[&"Head"], sim.pos[&"HeadTop"])
+			if on.distance_to(now) < 0.1 + radius + 0.06 and speed > 2.0:
+				_daze += speed * heaviness * (0.06 if open_hand else 0.16)
+				if _daze >= 1.0:
+					go_out(randf_range(45.0, 80.0))
 		# A good knock near the gun sends it flying.
 		if gun and speed > 2.5 and now.distance_to(gun.global_position) < 0.28:
 			_drop_gun((now - was).normalized() + Vector3.UP)
@@ -1105,6 +1433,7 @@ func _die() -> void:
 		return
 	super._die()
 	_drop_gun(Vector3.UP)
+	_drop_blade()
 	_let_go_item()
 	while not sack.is_empty():
 		unpack()
@@ -1188,8 +1517,8 @@ func _move(speed: float, dt: float, turn := true) -> void:
 		speed = 0.0
 	if mode == Mode.CRAWLING:
 		speed = minf(speed, CRAWL_SPEED)
-	speed *= clampf(wounds.blood * 1.3, 0.3, 1.0) * lerpf(1.0, 0.8, hunger)
-	if mood == Mood.CAPTIVE and bound.has(&"torso"):
+	speed *= clampf(wounds.blood * 1.3, 0.3, 1.0) * lerpf(1.0, 0.8, hunger) * (1.0 - 0.6 * minf(1.0, _daze))
+	if mood == Mood.CAPTIVE and (bound.has(&"torso") or temper == Temper.SOUR):
 		speed *= 0.8
 	_speed = move_toward(_speed, speed, dt * 5.0)
 	if speed > 0.0 and not _way.is_zero_approx():
@@ -1267,13 +1596,19 @@ func _animate_stand() -> void:
 		elif _bar_near() and mood == Mood.YIELD:
 			# They see the bar coming and hold their wrists out.
 			want = hips + lean * Vector3(0.037 * s, 0.30, 0.40)
-		elif mood == Mood.YIELD or (_aimed > 0.0 and mood == Mood.CAPTIVE):
+		elif mood == Mood.YIELD or (_aimed > 0.0 and mood in [Mood.CAPTIVE, Mood.PARTNER]):
 			want = shoulder + Vector3(0.17 * s, 0.33, 0.10)
 			pole = Vector3(s, -0.4, 0.0)
 		elif _stoop > 0.3 and s < 0.0:
 			want = global_transform.affine_inverse() * _stoop_at
 		elif carried:
 			want = hips + lean * Vector3(0.10 * s, 0.24, 0.36)
+		elif _swing > 0.0 and s < 0.0:
+			var wind := smoothstep(0.0, 0.4, _swing)
+			var hit := smoothstep(0.42, 0.55, _swing)
+			want = shoulder + Vector3(0.02, 0.18 * wind - 0.28 * hit, 0.12 - 0.08 * wind + 0.48 * hit)
+		elif mood == Mood.CHARGE:
+			want = shoulder + Vector3(0.0, -0.12, 0.28)
 		elif gun and _gun_up > 0.0:
 			var aim := Vector3(-0.03 * s + 0.0, shoulder.y + 0.02, 0.50)
 			want = want.lerp(aim, _gun_up)
@@ -1292,19 +1627,21 @@ func _animate_stand() -> void:
 # --- Talking ------------------------------------------------------------------
 
 ## Says a line, unless it was said in the last `wait` seconds.
-func say(id: StringName, wait := 4.0) -> void:
-	if mode == Mode.DEAD or _clock - _said.get(id, -999.0) < wait:
+func say(line: StringName, wait := 4.0) -> void:
+	if mode == Mode.DEAD or is_out() or _clock - _said.get(line, -999.0) < wait:
 		return
-	_said[id] = _clock
-	saying = id
-	_caption.text = SurvivorLines.TEXT[id]
+	_said[line] = _clock
+	saying = line
+	_caption.text = SurvivorLines.TEXT[line]
 	_caption_left = 1.6 + _caption.text.length() * 0.055
-	var path := "res://audio/voice/%s.wav" % id
-	if ResourceLoader.exists(path):
-		_voice.stream = load(path)
-		_voice.play()
-	else:
-		Sfx.play(&"survivor_scared", sim.pos[&"Head"], -8.0)
+	# One take for each voice, or a shared one, or just the words.
+	for end: String in ["_f" if body_glb.contains("woman") else "_m", ""]:
+		var path := "res://audio/voice/%s%s.wav" % [line, end]
+		if ResourceLoader.exists(path):
+			_voice.stream = load(path)
+			_voice.play()
+			return
+	Sfx.play(&"survivor_scared", sim.pos[&"Head"], -8.0)
 
 
 func _show_caption(dt: float) -> void:
@@ -1317,13 +1654,27 @@ func _show_caption(dt: float) -> void:
 
 # --- From level to level ------------------------------------------------------
 
+## What became of someone: free, captive, partner, dead, left, or nothing yet.
+static func state_of(who: StringName) -> StringName:
+	return (Game.flags.get(&"survivors", {}) as Dictionary).get(who, &"")
+
+
+static func count(what: StringName) -> int:
+	return (Game.flags.get(&"survivors", {}) as Dictionary).values().count(what)
+
+
+## How many already arrived with the player.
+func _arrived_before() -> int:
+	return Game.level.get_children().filter(func(n: Node) -> bool: return n is Survivor and n.mood in [Mood.CAPTIVE, Mood.PARTNER]).size()
+
+
 func _note(what: StringName) -> void:
-	Game.flags[&"survivor"] = what
+	(Game.flags.get_or_add(&"survivors", {}) as Dictionary)[id] = what
 
 
 ## Whoever was following close when you left comes along: same wounds, same
 ## bars, same sack. Anyone told to stay, or tied at the ankles, is left behind.
-func _on_level(id: StringName) -> void:
+func _on_level(place: StringName) -> void:
 	if is_inside_tree() or mode == Mode.DEAD:
 		return
 	if not mood in [Mood.CAPTIVE, Mood.PARTNER]:
@@ -1332,7 +1683,9 @@ func _on_level(id: StringName) -> void:
 		_note(&"left")
 		return
 	get_parent().remove_child(self)
-	var beside := Game.player.global_position - Game.player._ahead() * 0.2 + Game.player._ahead().cross(Vector3.UP) * 1.1
+	# Several can come along, so they spread out around you.
+	var turn := 1.6 + 0.7 * _arrived_before()
+	var beside := Game.player.global_position + Game.player._ahead().rotated(Vector3.UP, turn) * 1.1
 	var was := global_transform if is_inside_tree() else transform
 	grips.clear()
 	_picks.clear()
@@ -1346,5 +1699,5 @@ func _on_level(id: StringName) -> void:
 		sim.pos[j] = shift * sim.pos[j]
 		sim.prev[j] = sim.pos[j]
 	target = Game.player
-	if id == &"radio_room":
+	if place == &"radio_room":
 		get_tree().create_timer(6.0).timeout.connect(func() -> void: say(&"S15" if trust >= 0.5 else &"S16"))
