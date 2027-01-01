@@ -109,29 +109,27 @@ func _old_wounds() -> void:
 	pass
 
 
-## The shared body is drawn rotten and with glowing eyes. This one is alive.
+## The shared body is drawn rotten and its eyes throw light back. This one is alive.
 func _look_alive() -> void:
 	for e in model.eyes:
 		if e.material_override is StandardMaterial3D:
 			var m: StandardMaterial3D = e.material_override.duplicate()
 			m.emission_enabled = false
 			e.material_override = m
-	if not model.is_standin:
-		return
+		elif e.material_override is ShaderMaterial:
+			e.material_override.set_shader_parameter("shine_strength", 0.0)
+			e.material_override.set_shader_parameter("white", Color(0.85, 0.82, 0.78))
 	for bone in model.skins:
-		var m := model.skins[bone].material_override as ShaderMaterial
-		if m:
-			var bare := bone == &"Head" or bone == &"Neck" or String(bone).ends_with("Hand")
-			_living(m, Color(0.60, 0.42, 0.33) if bare else (Color(0.20, 0.21, 0.25) if String(bone).contains("Leg") or String(bone).contains("Foot") else Color(0.36, 0.25, 0.17)))
+		_living(model.skins[bone].material_override as ShaderMaterial)
 	for s in model.whole.mesh.get_surface_count():
-		var m := model.whole.get_surface_override_material(s) as ShaderMaterial
-		if m:
-			_living(m, Color(0.50, 0.35, 0.27))
+		_living(model.whole.get_surface_override_material(s) as ShaderMaterial)
 
 
-static func _living(m: ShaderMaterial, tone: Color) -> void:
-	m.set_shader_parameter("skin_a", tone)
-	m.set_shader_parameter("skin_b", tone.darkened(0.3))
+static func _living(m: ShaderMaterial) -> void:
+	if m == null:
+		return
+	m.set_shader_parameter("skin_a", Color(0.62, 0.45, 0.36))
+	m.set_shader_parameter("skin_b", Color(0.50, 0.34, 0.27))
 	m.set_shader_parameter("rot_glow", Color.BLACK)
 	m.set_shader_parameter("corrosion", 0.0)
 
@@ -1091,10 +1089,15 @@ func wake() -> void:
 
 ## An empty fist in the sack brings out what went in last.
 func grab(hand: Object, at: Vector3) -> bool:
-	if not sack.is_empty() and mode != Mode.DEAD and at.distance_to(_bag.global_position) < 0.17 and hand.has_method("take"):
+	if not sack.is_empty() and mode != Mode.DEAD and _bag_gap(at) < 0.09 and hand.has_method("take"):
 		hand.take(unpack())
 		return false
 	return super.grab(hand, at)
+
+
+func _bag_gap(at: Vector3) -> float:
+	var local := (_bag.global_transform.affine_inverse() * at).abs() - Vector3(0.14, 0.18, 0.07)
+	return local.max(Vector3.ZERO).length()
 
 
 func _die() -> void:
@@ -1278,7 +1281,10 @@ func _animate_stand() -> void:
 			want = hips + lean * Vector3(-0.05, 0.60, 0.17)
 		_hands[side] = (_hands.get(side, want) as Vector3).lerp(want, 1.0 - exp(-_step() * (10.0 + _speed * 6.0)))
 		_arm_targets(side, shoulder, _hands[side], pole)
-		if mood == Mood.YIELD and bound.is_empty() and not _bar_near() and sim.has(StringName(side + "HandEnd")):
+		if gun and _gun_up > 0.5 and mood != Mood.YIELD:
+			# Straight wrists behind the barrel.
+			_aim(StringName(side + "HandEnd"), _hands[side] + Vector3(0, -0.01, 0.09))
+		elif mood == Mood.YIELD and bound.is_empty() and not _bar_near() and sim.has(StringName(side + "HandEnd")):
 			# Open palms, fingers up.
 			_aim(StringName(side + "HandEnd"), _hands[side] + Vector3(0.01 * s, 0.09, 0.0))
 

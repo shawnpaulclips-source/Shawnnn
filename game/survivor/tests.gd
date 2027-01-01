@@ -335,8 +335,11 @@ func human_carries_and_gives_back_from_the_sack() -> void:
 	hand.global_position = Vector3(0.6, 0.9, 2.2)
 	await steps(72 * 5)
 	check(who.sack.has(can) and not can.visible, "puts it in the sack")
-	hand.global_position = who._bag.global_position
-	await steps(1)
+	# Ease in behind them: a hand that jumps there lands as a punch.
+	await move(hand, who._bag.global_position - who.global_basis.z * 0.5 + Vector3(0.5, 0, 0), 1.0)
+	for i in 60:
+		hand.global_position = hand.global_position.lerp(who._bag.global_position, 0.08)
+		await get_tree().physics_frame
 	hand.grip = 1.0
 	await steps(3)
 	check(hand.item == can and can.visible, "comes back out when you reach in")

@@ -23,7 +23,7 @@ func _ready() -> void:
 	main.player.hands[0].visible = false
 	await meet(1)
 	await steps(80)
-	await snap("1_guard", Vector3(1.1, 1.5, 1.7), Vector3(0, 1.15, 0))
+	await snap("1_guard", Vector3(-0.9, 1.55, 1.1), Vector3(0, 1.2, -0.3))
 	who._drop_gun(Vector3.UP)
 	await draw_gun()
 	aim_at(joint(&"UpperChest"))
