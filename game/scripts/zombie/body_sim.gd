@@ -11,6 +11,8 @@ var target: Dictionary[StringName, Vector3] = {}
 ## 0 limp, 1 fully driven.
 var strength: Dictionary[StringName, float] = {}
 var muscle := 1.0
+## Height of the floor the body is over.
+var floor_y := 0.0
 var space: PhysicsDirectSpaceState3D
 ## Each pin: {a, b, t, at}: the point t of the way from a to b is held at `at`.
 var pins: Array[Dictionary] = []
@@ -74,8 +76,10 @@ func tie(a: StringName, b: StringName, apart: float) -> void:
 		_links.append([a, b, apart, 1.0, &"tie"])
 
 
-func untie() -> void:
-	_links = _links.filter(func(l: Array) -> bool: return l.size() < 5)
+## Removes the tie between two joints, or every tie when given none.
+func untie(a: StringName = &"", b: StringName = &"") -> void:
+	_links = _links.filter(func(l: Array) -> bool:
+		return l.size() < 5 or (a != &"" and not ((l[0] == a and l[1] == b) or (l[0] == b and l[1] == a))))
 
 
 func is_tied() -> bool:
@@ -133,8 +137,8 @@ func step(dt: float, grip_floor: float) -> void:
 			var hit := space.intersect_ray(q)
 			if not hit.is_empty() and hit.normal.y < 0.7:
 				p += hit.normal * maxf(0.0, (hit.position - p).dot(hit.normal) + 0.05)
-		if p.y < 0.05:
-			p.y = 0.05
+		if p.y < floor_y + 0.05:
+			p.y = floor_y + 0.05
 			var slide := p - prev[j]
 			slide.y = 0.0
 			p -= slide * grip_floor

@@ -69,6 +69,31 @@ func spray(at: Vector3, dir: Vector3, amount: float) -> void:
 		_splat(at, d, randf_range(0.05, 0.12) + amount * 0.14)
 
 
+## Draws every gore material once behind the fade, so the first cut never stutters
+## while the headset compiles it.
+func warm_up(camera: Camera3D) -> void:
+	var holder := Node3D.new()
+	camera.add_child(holder)
+	holder.position = Vector3(0, 0, -0.6)
+	var verts := ZombieModel.with_rest_positions(QuadMesh.new())
+	var looks: Array[Material] = [StandinBody._raw(), StandinBody._bone()]
+	for path in ["res://shaders/flesh.gdshader", "res://shaders/flesh_intact.gdshader"]:
+		var m := ShaderMaterial.new()
+		m.shader = load(path)
+		m.set_shader_parameter("noise_tex", ZombieModel.noise())
+		looks.append(m)
+	for l in looks:
+		var n := MeshInstance3D.new()
+		n.mesh = verts
+		n.material_override = l
+		n.scale = Vector3.ONE * 0.01
+		holder.add_child(n)
+	spray(holder.global_position, Vector3.UP, 0.1)
+	await get_tree().create_timer(0.4).timeout
+	if is_instance_valid(holder):
+		holder.queue_free()
+
+
 func drip(at: Vector3) -> void:
 	_splat(at, Vector3.DOWN, randf_range(0.02, 0.06))
 

@@ -55,7 +55,7 @@ To hurt the player: `target.hurt(amount, from_position)`.
 Set `body_glb` before adding a `Zombie` to give it another body with the same bone and part names. Any missing piece is skipped.
 For a person, extend `Zombie`, set `wounds.mortal = true` (they bleed out, and die without a heart or lungs) and override
 `_think(dt)` and `_animate_stand()`. `sim.tie(&"LeftHand", &"RightHand", 0.06)` binds joints on people and zombies alike,
-and `sim.untie()` and `sim.is_tied()` go with it.
+and `sim.untie()` and `sim.is_tied()` go with it. Also set `bound[&"wrists"]`, `&"ankles"` or `&"torso"` so it stops clawing or walking.
 Guns call `enemy.shot(from, to, power)` on each node in group `enemies` and use the nearest hit.
 
 ## Player
@@ -78,6 +78,10 @@ each vertex carries in `CUSTOM0.xyz`.
 Physics layers: 1 world, 2 items, 3 player.
 
 ## Budget for the whole view
+
+An untouched body is one merged mesh (`model.whole`) and splits into its pieces at the first wound. Making a zombie takes
+tens of milliseconds, so spawn them in `_ready()` or `begin()`, behind the fade, not in the middle of a fight.
+Loops and looped sounds: files ending in `_loop` loop by themselves.
 
 72 frames a second. Stay under 200 draw calls and 500,000 triangles, four lights, no real-time shadows, no screen-reading
 shaders (`SCREEN_TEXTURE`), no Decal nodes, no GPU particles over a few dozen.
