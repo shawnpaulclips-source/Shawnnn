@@ -16,7 +16,6 @@ var flags: Dictionary[StringName, Variant] = {}
 
 
 const SLOW := 0.3
-const TICKS := 72
 ## Real seconds of slow motion when full, and to fill back up.
 const SLOW_SECONDS := 6.0
 const SLOW_REFILL := 18.0
@@ -26,15 +25,14 @@ var slow_left := 1.0
 var is_slow := false
 
 
-## Slows the world but not your head or hands. Physics runs more, smaller steps,
-## so there is still one step for every frame the headset draws.
+## Slows the world but not your head or hands. Physics still steps 72 times a real
+## second, each step covering less world time.
 func set_slow(on: bool) -> void:
 	on = on and slow_left > 0.05
 	if on == is_slow:
 		return
 	is_slow = on
 	Engine.time_scale = SLOW if on else 1.0
-	Engine.physics_ticks_per_second = roundi(TICKS / Engine.time_scale)
 	AudioServer.playback_speed_scale = 0.55 if on else 1.0
 
 
