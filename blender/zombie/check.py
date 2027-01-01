@@ -138,12 +138,25 @@ def main():
                 poke[name] = out
     want(max(poke.values(), default=0) <= 12, f"insides poke through the skin: {poke}")
 
+    moves = {a["name"]: a for a in g.get("animations", [])}
+    want(set(moves) == set(info["clips"]), f"moves in the file and the list differ: {set(moves) ^ set(info['clips'])}")
+    for name, facts in info["clips"].items():
+        if name not in moves:
+            continue
+        a = moves[name]; end = max(get(x["input"]).max() for x in a["samplers"])
+        want(abs(end - facts["seconds"]) < 0.02, f"{name} lasts {end:.2f} s, listed as {facts['seconds']}")
+        want(len(a["channels"]) > 20, f"{name} moves only {len(a['channels'])} joints")
+        for c in a["channels"] if facts["loops"] else ():
+            x = get(a["samplers"][c["sampler"]]["output"]); jump = min(np.abs(x[0] - x[-1]).max(), np.abs(x[0] + x[-1]).max())
+            want(jump < 0.01, f"{name} jumps when it loops at {g['nodes'][c['target']['node']]['name']}")
+        want(not any(g["nodes"][c["target"]["node"]]["name"] == "Root" and np.ptp(get(a["samplers"][c["sampler"]]["output"]), axis=0).max() > 1e-4 for c in a["channels"]), f"{name} moves the Root bone")
+
     tri = info["triangles"]
     shown = sum(x for k, x in tri.items() if k.startswith(("Part_", "Organ_Eye", "Bone_Teeth", "Organ_Tongue")))
     want(shown <= 20000, f"untouched body is {shown} triangles, budget 20000")
     r = subprocess.run(["node", "validate.cjs", *map(str, sorted(GAME.glob("*.glb")))], cwd=HERE.parent, capture_output=True, text=True)
     want(r.returncode == 0, r.stdout)
-    print(f"{len(mesh)} meshes, {shown} triangles untouched, poking through: {poke or 'nothing'}")
+    print(f"{len(mesh)} meshes, {len(moves)} moves, {shown} triangles untouched, poking through: {poke or 'nothing'}")
     for f in faults:
         print("FAIL", f)
     print("OK" if not faults else f"{len(faults)} faults")
