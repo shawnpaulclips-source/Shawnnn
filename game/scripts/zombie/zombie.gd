@@ -1095,3 +1095,6 @@ func _die() -> void:
 	_jaw = 0.25
 	_death_sound()
 	died.emit()
+	get_tree().create_timer(2.5).timeout.connect(func() -> void:
+		if is_instance_valid(self):
+			Gore.pool(sim.pos[&"Chest"]))

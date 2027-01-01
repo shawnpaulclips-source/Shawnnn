@@ -82,6 +82,13 @@ func take(new_item: Item) -> void:
 	_blade_was.clear()
 	visible = true
 	buzz(0.7, 0.08)
+	if item is LimbItem or item is BitItem:
+		bloody(0.4)
+
+
+## Blood on the hand itself. It dries brown until washed.
+func bloody(amount: float) -> void:
+	BloodCoat.on(self).add(amount)
 
 
 func _close() -> void:
@@ -158,6 +165,7 @@ func _fight(dt: float) -> void:
 					if not _in_flesh and item is BitItem:
 						item.wear_out()
 					cut_now = true
+					BloodCoat.on(item).add(deep * 0.05)
 					# Bone answers with a heavier buzz. The blade itself never stops.
 					buzz(0.2 + deep * 0.8, 0.03)
 		_blade_was = [base, tip]
@@ -172,6 +180,7 @@ func _fight(dt: float) -> void:
 		for z: Enemy in zombies:
 			if z.blunt(get_instance_id(), _was.origin, global_position, 0.05, 1.0, not is_fist(), dt) > 0.0:
 				buzz(1.0, 0.09)
+				bloody(0.06)
 
 
 # --- Looks --------------------------------------------------------------------
