@@ -8,11 +8,11 @@ const DIR := "res://shaders/gore/"
 static var _shaders: Dictionary[StringName, Shader] = {}
 
 
-## Names: body, stain, drops, coat, eye, peel, scorched, toxic, haze, sky, falling, flash_shadow, visor.
+## Names: body, body_intact, stain, drops, coat, eye, peel, scorched, toxic, haze, sky, falling, flash_shadow, visor.
 static func shader(title: StringName) -> Shader:
 	if not _shaders.has(title):
 		var s: Shader = load(DIR + title + ".gdshader")
-		if s.code.contains("gore_common"):
+		if s.code.contains(".gdshaderinc"):
 			s.set_default_texture_parameter(&"gore_noise", load(DIR + "textures/gore_noise.png"))
 			s.set_default_texture_parameter(&"gore_cracks", load(DIR + "textures/gore_cracks.png"))
 		if title == &"flash_shadow":
