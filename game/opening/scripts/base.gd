@@ -420,6 +420,9 @@ func _airfield() -> void:
 	_barrier(Vector3(9, 3, 2.4), HELI_AT + Vector3(0, 0.6, 0))
 	_blink = lamp(HELI_AT + Vector3(-4, 1.5, 2.2), Color(1, 0.1, 0.05), 0.0, 9.0)
 	_coffee = _mug_item()
+	_coffee.freeze = true
+	_coffee.position = Vector3(-4.4, 1.2, -60.5)
+	_coffee.visible = false
 	add_child(_coffee)
 
 
@@ -505,6 +508,11 @@ func _take_gear() -> void:
 	var light := Flashlight.new()
 	add_child(light)
 	light.global_position = on + Vector3(0.1, 0.06, 1.8)
+	# Nobody sees small things from across the base, and the pack alone is 32 draws.
+	for i: Node in get_tree().get_nodes_in_group("items"):
+		for g: GeometryInstance3D in i.find_children("*", "GeometryInstance3D", true, false):
+			if g.visibility_range_end <= 0.0:
+				g.visibility_range_end = 18.0
 
 
 # --- The morning --------------------------------------------------------------
@@ -666,7 +674,7 @@ func _hand_over_water() -> void:
 	var water := Props.bottle()
 	add_child(water)
 	water.freeze = true
-	vega.reach(0, Vector3(-11.75, 1.12, -28.55), Vector3(1, 0, 0), Vector3(0, 0, -1))
+	vega.reach(0, Vector3(-11.62, 1.14, -28.95), Vector3(1, 0, 0), Vector3(0, 0, -1))
 	vega.curl(0, 0.8)
 	vega.look_point = Vector3(-7, 1.4, -27)
 	vega.look_node = null
@@ -674,6 +682,7 @@ func _hand_over_water() -> void:
 	while left > 0.0:
 		water.global_position = vega.joint(&"LeftMiddleProximal")
 		left -= await tick
+	water.global_transform = Transform3D(Basis.IDENTITY, Vector3(-11.55, 1.10, -28.95))
 	water.released(Vector3.ZERO, Vector3.ZERO)
 	vega.curl(0, 0.2)
 	vega.look_node = player.camera
@@ -704,7 +713,7 @@ func _pilot() -> void:
 	for i in 3:
 		Sfx.play(&"zombie_dog_bark", Vector3(8, 0.6, -41), 2.0)
 		await wait(0.7)
-	_coffee.freeze = true
+	_coffee.visible = true
 	while carry:
 		var shake := Vector3(sin(_time * 31.0), cos(_time * 27.0), 0) * 0.006
 		var hand := hollis.global_transform * Vector3(-0.16, 1.18, 0.34) + shake

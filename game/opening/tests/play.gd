@@ -205,18 +205,20 @@ func play_crash() -> void:
 	p.hands[0].grip = 1.0
 	await steps(3)
 	check(l.shard.held_by == p.hands[0], "gripped the metal in the leg")
-	await steps(110)
+	await until(func() -> bool: return p.health < 95.0, 10.0)
 	check(p.health < 95.0, "pulling it out hurt, health %.0f" % p.health)
 	p.hands[0].grip = 0.0
 	await steps(5)
 	var wrap: Item = null
 	for i: Node in get_tree().get_nodes_in_group("items"):
-		if i is Item and i.title == "Bandage":
+		# The one you can reach from the seat.
+		if i is Item and i.title == "Bandage" and i.global_position.distance_to(l._thigh()) < 0.7:
 			wrap = i
+	p.hands[0].global_position = wrap.global_position
 	p.hands[0].take(wrap)
 	p.hands[0].grip = 1.0
 	p.hands[0].global_position = l._thigh()
-	await steps(5)
+	await until(func() -> bool: return l.bandaged, 1.0)
 	check(l.bandaged, "bandaged it")
 	p.hands[0].grip = 0.0
 	await until(func() -> bool: return l.stage == CrashLevel.Stage.RISING, 20.0)
@@ -233,8 +235,12 @@ func play_crash() -> void:
 	check(await walk(Vector3(-3.5, 0, -6.5)) and await walk(Vector3(3.5, 0, -6.8), 0.4), "walked round the nose of the wreck")
 	await heard(l.talk, "C03", 10.0)
 	check(await until(func() -> bool: return not l.deck.is_calm(), 20.0), "he comes for you")
-	p.hands[0].global_position = l.tags.global_position
-	await steps(2)
+	for i in 250:
+		# Ease the hand in. A hand that jumps there is a punch.
+		p.hands[0].global_position = p.hands[0].global_position.move_toward(l.tags.global_position, 0.04)
+		await steps(1)
+		if p.hands[0].global_position.distance_to(l.tags.global_position) < 0.03:
+			break
 	p.hands[0].grip = 1.0
 	await steps(3)
 	check(Game.flags.get(&"deck") == &"tags", "took his tags")

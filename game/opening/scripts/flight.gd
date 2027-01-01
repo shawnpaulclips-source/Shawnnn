@@ -468,8 +468,12 @@ func _turn_face() -> void:
 	_cheek()
 	Sfx.play(&"flesh_tear", hollis.head_position(), 2.0)
 	var t := create_tween()
-	t.tween_property(hollis, "head_turn", Vector3(-0.30, 1.25, 0.35), 1.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(hollis, "sway_at", 0.46, 1.1)
+	t.tween_property(hollis, "head_turn", Vector3(-0.35, 1.45, 0.2), 1.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(hollis, "sway_at", 0.30, 1.1)
+	# He rolls out into the aisle, or the headrest would hide his face from your seat.
+	var upright := hollis.transform
+	t.parallel().tween_method(func(a: float) -> void:
+		hollis.transform = Transform3D(Basis(Vector3.BACK, a) * Basis(Vector3.UP, a * 1.9) * upright.basis, upright.origin + Vector3(a * 0.25, 0, 0)), 0.0, 0.42, 1.2)
 
 
 ## A strip of his cheek, stretched between the stick and nothing.

@@ -22,6 +22,12 @@ func _ready() -> void:
 	# Only the last moments need drawing.
 	RenderingServer.render_loop_enabled = false  # needs --fixed-fps
 	var i := 0
+	# AFTER=F12 counts the seconds from that line instead of from the start.
+	var after := OS.get_environment("AFTER")
+	while after != "" and i < 72 * 400 and not main.level.talk.said.has(after):
+		await get_tree().physics_frame
+		i += 1
+	i = 0
 	while i < at * 72.0:
 		await get_tree().physics_frame
 		i += 1

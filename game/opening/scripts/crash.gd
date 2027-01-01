@@ -356,15 +356,18 @@ func _story() -> void:
 			Sfx.play(&"heartbeat", player.camera.global_position, 4.0, 0.0)
 	stage = Stage.STRAPPED
 	_ring_out()
-	await wait(2.0)
+	var cut := func() -> bool: return stage == Stage.HURT
+	await until(cut, 2.0)
 	talk.start("C01")
-	await wait(4.0)
-	talk.hint("You are strapped in.\nCut the strap across your chest with your knife, or grab it and pull.", 14.0)
+	await until(cut, 4.0)
+	if stage != Stage.HURT:
+		talk.hint("You are strapped in.\nCut the strap across your chest with your knife, or grab it and pull.", 14.0)
 	await until(func() -> bool: return stage == Stage.HURT, 45.0)
 	if stage != Stage.HURT:
 		_free_strap()
-	await wait(1.4)
-	talk.hint("There is metal in your leg. Grab it and pull it out.", 12.0)
+	await wait(0.6)
+	if shard.held_by == null:
+		talk.hint("There is metal in your leg. Grab it and pull it out.", 12.0)
 	await until(func() -> bool: return shard.held_by != null, 40.0)
 	await _pull_shard()
 	stage = Stage.RISING
