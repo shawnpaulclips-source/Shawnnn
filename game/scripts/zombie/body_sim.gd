@@ -68,6 +68,20 @@ func remove(part: StringName) -> void:
 	_links = _links.filter(func(l: Array) -> bool: return pos.has(l[0]) and pos.has(l[1]))
 
 
+## Binds two joints together at a distance, such as wrists behind a metal bar.
+func tie(a: StringName, b: StringName, apart: float) -> void:
+	if has(a) and has(b):
+		_links.append([a, b, apart, 1.0, &"tie"])
+
+
+func untie() -> void:
+	_links = _links.filter(func(l: Array) -> bool: return l.size() < 5)
+
+
+func is_tied() -> bool:
+	return _links.any(func(l: Array) -> bool: return l.size() > 4)
+
+
 ## Lets a tearing joint pull apart before it gives.
 func set_gap(part: StringName, metres: float) -> void:
 	for l in _links:

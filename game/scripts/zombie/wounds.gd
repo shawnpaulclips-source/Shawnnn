@@ -11,6 +11,9 @@ var cut: Dictionary[StringName, float] = {}
 var tear: Dictionary[StringName, float] = {}
 var gone: Dictionary[StringName, bool] = {}
 var tendon: Dictionary[StringName, float] = {&"LeftLowerLeg": 0.0, &"RightLowerLeg": 0.0}
+## A living person, who also dies without a heart or both lungs, or by bleeding out.
+var mortal := false
+var blood := 1.0
 var skull := 0.0
 var brain := 0.0
 
@@ -24,7 +27,7 @@ func is_gone(part: StringName) -> bool:
 
 
 func dead() -> bool:
-	return brain >= 1.0 or is_gone(&"Head")
+	return brain >= 1.0 or is_gone(&"Head") or (mortal and blood <= 0.0)
 
 
 func leg_works(side: String) -> bool:

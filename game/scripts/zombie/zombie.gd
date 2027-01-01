@@ -615,6 +615,13 @@ func _old_wounds() -> void:
 
 func _bleed(dt: float) -> void:
 	_flush_marks()
+	if wounds.mortal and mode != Mode.DEAD:
+		for b in _bleeds:
+			wounds.blood -= dt * (0.05 if b.get("stump", false) else 0.008)
+		if missing.has(&"Organ_Heart") or (missing.has(&"Organ_LungL") and missing.has(&"Organ_LungR")):
+			wounds.blood = 0.0
+		if wounds.dead():
+			_die()
 	for i in range(_bleeds.size() - 1, -1, -1):
 		var b := _bleeds[i]
 		b.left -= dt

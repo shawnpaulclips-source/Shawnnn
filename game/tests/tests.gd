@@ -581,3 +581,23 @@ func test_slow_motion_slows_the_world_not_your_hands() -> void:
 		check(joint(j).distance_to(z.global_position) < 2.2, "body stays together")
 	Game.set_slow(false)
 	check(Engine.time_scale == 1.0, "and back to normal")
+
+
+func test_tied_wrists_stay_together() -> void:
+	await stand()
+	z.sim.tie(&"LeftHand", &"RightHand", 0.06)
+	await steps(120)
+	check(joint(&"LeftHand").distance_to(joint(&"RightHand")) < 0.12, "wrists bound")
+	z.sim.untie()
+	await steps(120)
+	check(joint(&"LeftHand").distance_to(joint(&"RightHand")) > 0.12, "and freed")
+
+
+func test_a_living_person_bleeds_out() -> void:
+	await stand()
+	z.wounds.mortal = true
+	z.sever(&"LeftLowerArm")
+	check(not z.is_dead(), "not at once")
+	z.wounds.blood = 0.02
+	await steps(60)
+	check(z.is_dead(), "but it kills")

@@ -52,6 +52,9 @@ Extend `Enemy` (`scripts/core/enemy.gd` lists every method). Override `blade`, `
 `hear`, `burn`, `is_dead`, `is_calm`, `head_position`. Call `super._ready()`. `target` is the player. Emit `died` once.
 To hurt the player: `target.hurt(amount, from_position)`.
 `Zombie` (`scripts/zombie/zombie.gd`) is the full humanoid, and can be extended.
+For a person, extend `Zombie`, set `wounds.mortal = true` (they bleed out, and die without a heart or lungs) and override
+`_think(dt)` and `_animate_stand()`. `sim.tie(&"LeftHand", &"RightHand", 0.06)` binds joints on people and zombies alike,
+and `sim.untie()` and `sim.is_tied()` go with it.
 Guns call `enemy.shot(from, to, power)` on each node in group `enemies` and use the nearest hit.
 
 ## Player
