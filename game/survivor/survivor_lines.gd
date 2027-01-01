@@ -29,4 +29,23 @@ const TEXT: Dictionary[StringName, String] = {
 	&"S24": "You could've left me out there. I'm with you.",
 	&"S25": "Okay, okay! I'm done running.",
 	&"S26": "My hands. I can't do shit with my hands like this.",
+	# Violent
+	&"S27": "Wrong fucking house.",
+	&"S28": "Closer. That's it. Come closer.",
+	# Coming round, tied up
+	&"S29": "My head... what did you... why can't I move my hands?",
+	# Friendly, and pretending to be
+	&"S30": "You're alive! Oh, thank God. I'm coming over, don't shoot.",
+	&"S31": "Hey, friend! You on your own? That's a nice heavy bag you've got.",
+	&"S32": "Whoa, whoa. We're on the same side here.",
+	&"S33": "Nothing personal! You'd have done it to me!",
+	# Sour
+	&"S34": "No, come in. Everybody just walks in.",
+	&"S35": "Love the boots. Mud on my floor and everything.",
+	&"S36": "You'll last a week. I've seen your type. I've buried your type.",
+	&"S37": "Take your time. It's only the end of the world.",
+	&"S38": "Oh, a gun. How brave. Fine. Look. Hands.",
+	&"S39": "Sure. Right away. Your majesty.",
+	# Patched up
+	&"S40": "That's... better. I didn't think you'd do that.",
 }

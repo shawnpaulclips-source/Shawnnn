@@ -32,11 +32,13 @@ func _ready() -> void:
 
 
 ## The room with the survivor in it instead of the zombie.
-func meet(is_armed: int, at := Vector3(0, 0, -0.6), yaw := 0.0) -> void:
+func meet(is_armed: int, at := Vector3(0, 0, -0.6), yaw := 0.0, temper := Survivor.Temper.LONER) -> void:
 	z.queue_free()
 	room.zombie = null
 	who = Survivor.new()
 	who.armed = is_armed
+	who.temper = temper
+	who.id = &"someone"
 	room.spawn(who, at, yaw)
 	z = who
 	await steps(4)
@@ -434,7 +436,7 @@ func human_bleeds_to_death_and_drops_everything() -> void:
 	await steps(20)
 	check(who.is_dead(), "a chest shot kills a living person")
 	check(who.gun == null and is_instance_valid(theirs) and theirs.get_parent() == room, "gun on the floor")
-	check(Game.flags[&"survivor"] == &"dead", "remembered")
+	check(Survivor.state_of(&"someone") == &"dead", "remembered")
 
 
 func human_the_dead_go_for_them_too() -> void:
@@ -442,6 +444,7 @@ func human_the_dead_go_for_them_too() -> void:
 	dead.wake()
 	who = Survivor.new()
 	who.armed = 0
+	who.temper = Survivor.Temper.LONER
 	room.spawn(who, dead.global_position + Vector3(0.9, 0, 0.3), 0.0)
 	dead.target = main.player
 	await steps(50)
@@ -476,6 +479,139 @@ func human_follows_you_to_the_next_level() -> void:
 	check(who.sack.size() == 1 and is_instance_valid(can), "still carrying your things")
 	check(joint(&"Head").y > 1.2, "still standing")
 	var twin := Survivor.new()
+	twin.id = &"someone"
 	main.level.add_child(twin)
 	await steps(3)
-	check(not is_instance_valid(twin), "there is only one of them")
+	check(not is_instance_valid(twin), "the same person is never in two places")
+	var stranger := Survivor.new()
+	stranger.id = &"someone_else"
+	main.level.add_child(stranger)
+	await steps(3)
+	check(is_instance_valid(stranger), "but there can be others")
+
+
+func human_violent_one_charges_and_stabs() -> void:
+	await meet(0, Vector3(0, 0, -2.0), 0.0, Survivor.Temper.VIOLENT)
+	check(who.blade_item is Knife, "brings a knife")
+	await steps(72 * 5)
+	check(main.player.health < 100.0, "gets to you and uses it, %s at %.1f m" % [Survivor.Mood.keys()[who.mood], who.global_position.distance_to(main.player.global_position)])
+
+
+func human_violent_one_fakes_giving_up() -> void:
+	await meet(0, Vector3(0, 0, -2.4), 0.0, Survivor.Temper.VIOLENT)
+	await draw_gun()
+	aim_at(joint(&"UpperChest"))
+	await steps(30)
+	check(who.mood == Survivor.Mood.YIELD, "a gun from far off stops them, %s" % Survivor.Mood.keys()[who.mood])
+	lower()
+	main.player.place(Transform3D(Basis.IDENTITY, who.global_position + Vector3(0, 0, 1.1)))
+	await steps(10)
+	check(who.mood == Survivor.Mood.CHARGE, "until you walk up without aiming")
+
+
+func human_sour_one_talks_and_drags_their_feet() -> void:
+	await meet(0, Vector3(0, 0, -1.0), 0.0, Survivor.Temper.SOUR)
+	await steps(80)
+	check(who.saying in [&"S34", &"S35", &"S36", &"S37"], "makes a remark, %s" % who.saying)
+	check(who.mood == Survivor.Mood.ROAM, "does not run or fight")
+	who.give_up()
+	who.tied(&"wrists")
+	who.bound[&"wrists"] = true
+	who.give_order(&"search", Vector3(-1, 0, -2))
+	check(who.order == &"follow", "not yet")
+	await steps(72 * 4)
+	check(who.order == &"search", "in their own time")
+
+
+func human_friendly_one_comes_over_with_a_gift() -> void:
+	await meet(0, Vector3(0, 0, -2.5), 0.0, Survivor.Temper.FRIENDLY)
+	for i in 72 * 7:
+		await get_tree().physics_frame
+		if who.carried:
+			break
+	check(who.mood == Survivor.Mood.PARTNER, "joins you")
+	check(who.carried != null and who.carried.is_in_group("food"), "holds something out")
+	check(Survivor.state_of(&"someone") == &"partner", "remembered as a partner")
+
+
+func human_trickster_robs_you_when_you_look_away() -> void:
+	await meet(0, Vector3(0, 0, 1.0), 0.0, Survivor.Temper.TRICKSTER)
+	await steps(72 * 11)
+	check(who.mood == Survivor.Mood.PARTNER, "plays along")
+	who._scheme = Survivor.PATIENCE
+	await steps(20)
+	check(main.player.pack.contents.size() == 5, "not while you watch")
+	who._scheme = Survivor.PATIENCE
+	main.player.origin.rotate_y(PI)
+	await steps(10)
+	check(main.player.pack.contents.size() == 3, "two things gone, %d left" % main.player.pack.contents.size())
+	check(who.mood == Survivor.Mood.RUN, "and they are off, %s" % Survivor.Mood.keys()[who.mood])
+	var loot := who.sack.duplicate()
+	who.wounds.stab_brain()
+	who._die()
+	check(loot.size() >= 2 and who.sack.is_empty() and loot[-1].visible and loot[-1].is_in_group("items"), "drops it when killed")
+
+
+func human_threatened_friend_stops_being_one() -> void:
+	await meet(0, Vector3(0, 0, -0.2), 0.0, Survivor.Temper.FRIENDLY)
+	await steps(72 * 2)
+	await draw_gun()
+	for i in 72 * 5:
+		aim_at(joint(&"UpperChest"))
+		await get_tree().physics_frame
+	check(who.mood == Survivor.Mood.YIELD, "gives up instead, %s" % Survivor.Mood.keys()[who.mood])
+
+
+func human_knocked_out_then_wakes_up_tied() -> void:
+	await meet(0)
+	who.give_up()
+	await steps(30)
+	for i in 4:
+		if who.is_out():
+			break
+		hand.grip = 1.0
+		who.give_up()
+		await move(hand, mid(&"Head") + Vector3(0, 0, 0.5), 1.3)
+		await move(hand, mid(&"Head") + Vector3(0, 0, 0.06), 5.0)
+	check(who.is_out() and not who.is_dead(), "out cold, not dead, skull %.2f" % who.wounds.skull)
+	await steps(150)
+	check(joint(&"Head").y < 0.6, "lying down, head at %.2f" % joint(&"Head").y)
+	check(not who.resists_bar(), "can be tied while out")
+	var bar := MetalBar.new()
+	room.add_child(bar)
+	bar.wrap_on(who, &"wrists")
+	check(who.mood == Survivor.Mood.CAPTIVE, "a captive without a word")
+	who._out_left = 0.05
+	await steps(200)
+	check(not who.is_out() and joint(&"Head").y > 1.1, "comes round and gets up, head at %.2f" % joint(&"Head").y)
+	check(who._said.has(&"S29"), "and finds the bar")
+
+
+func human_out_cold_gets_eaten() -> void:
+	var dead := z
+	dead.wake()
+	who = Survivor.new()
+	who.armed = 0
+	who.temper = Survivor.Temper.LONER
+	room.spawn(who, dead.global_position + Vector3(0.9, 0, 0.3), 0.0)
+	dead.target = who
+	await steps(3)
+	who.go_out(60.0)
+	var by: Array = []
+	who.eaten.connect(func(e: Zombie) -> void: by.append(e))
+	for i in 72 * 25:
+		await get_tree().physics_frame
+		if who.is_dead():
+			break
+	check(by.size() > 0 and by[0] == dead, "the zombie eats them")
+	check(who._marks.size() > 0, "bites show")
+	check(who.is_dead(), "and it kills them, blood %.2f after %d bites" % [who.wounds.blood, by.size()])
+
+
+func human_bandage_helps() -> void:
+	await meet(0)
+	who.mood = Survivor.Mood.CAPTIVE
+	who.wounds.blood = 0.3
+	who._grudge = true
+	who.receive(Props.bandage())
+	check(who.wounds.blood > 0.7 and who.trust >= 0.2 and not who._grudge, "patched up and grateful")
