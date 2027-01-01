@@ -26,6 +26,10 @@ The player, whatever is in their hands, and the backpack move between levels on 
 - `Game.noise(at, metres)`: every enemy in range hears it. Call it for every gunshot, clap or broken window.
 - `Game.make("weapons/m9_pistol")`: builds a `.tscn` or `.gd` by path. Returns null if nobody has made it yet, so check.
 
+- `Game.is_slow`, `Game.set_slow(on)`, `Game.slow_left`: slow motion on B or Y. The world slows, hands stay in real time.
+  In `_physics_process` and `_process`, `dt` is world time, so anything that uses it slows down for free. Never count
+  steps. The `dt` passed to `blade`, `blunt` and `strike` is real time, for judging how fast a hand moved.
+
 ## Items you can hold
 
 Extend `Item` (a RigidBody3D). Anything in the tree that does can be grabbed, dropped, thrown and packed.
@@ -34,6 +38,7 @@ Extend `Item` (a RigidBody3D). Anything in the tree that does can be grabbed, dr
 - `hold`: a Transform3D for its place in the hand. Leave null to keep the angle it was grabbed at. In the hand, -Z points out of the thumb side of the fist, so a blade runs along -Z and a pistol needs its own turn.
 - `blade_base`, `blade_tip`: set both, in item space, and it cuts and stabs with no other code.
 - `use()` runs when the trigger is pulled. `held_by.trigger` is the analog value, and `held_by.buzz(strength, seconds)` shakes the controller.
+- `strike(hand, dt)`: for things that hit with their own end, such as an axe head. Return true to replace the usual blade and club handling.
 - `flip()` is A or X. `at_mouth(player, dt)` runs every step it is held to the mouth.
 - `grabbed(hand)` and `released(velocity, spin)` can be overridden. Call super.
 - A second hand: read `Game.player.hands` (0 left, 1 right): `global_position`, `is_fist()`, `item`.

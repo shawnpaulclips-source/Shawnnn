@@ -58,6 +58,12 @@ func released(velocity: Vector3, spin: Vector3) -> void:
 	angular_velocity = spin
 
 
+## For things that hit with their own end, such as an axe head. Return true to
+## replace the ordinary blade and club handling for this step.
+func strike(_hand: Hand, _dt: float) -> bool:
+	return false
+
+
 ## Trigger pulled while held.
 func use() -> void:
 	pass

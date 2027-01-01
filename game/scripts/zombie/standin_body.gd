@@ -262,7 +262,7 @@ static func _hand(sk: Skeleton3D, side: String, s: float) -> void:
 		var x := out.cross(Vector3.UP).normalized()
 		var fb := Basis(x, out, x.cross(out))
 		var bend := Vector3(0, -0.022, 0)
-		pieces.append(_loft(sk, [[root, 0.0095, 0.0095, [bone], [1.0]],
+		_mesh(sk, "Part_" + side + ["Index", "Middle", "Ring", "Little", "Thumb"][f], _loft(sk, [[root, 0.0095, 0.0095, [bone], [1.0]],
 			[root + out * size * 0.5, 0.0085, 0.0085, [bone], [1.0]],
 			[root + out * size * 0.85 + bend, 0.007, 0.007, [bone], [1.0]],
 			[root + out * size + bend * 1.9, 0.003, 0.003, [bone], [1.0]]], fb, 7, 0.003))

@@ -15,6 +15,7 @@ var space: PhysicsDirectSpaceState3D
 ## Each pin: {a, b, t, at}: the point t of the way from a to b is held at `at`.
 var pins: Array[Dictionary] = []
 
+var _last_dt := 1.0 / 72.0
 var _links: Array[Array] = []
 var _inv_mass: Dictionary[StringName, float] = {}
 
@@ -80,13 +81,20 @@ func push(joint: StringName, velocity: Vector3, dt: float) -> void:
 
 
 func step(dt: float, grip_floor: float) -> void:
+	# Slow motion changes the step size. Speed is stored as distance per step, so
+	# rescale it, and make drag and muscle depend on time instead of step count.
+	var beat := dt * 72.0
+	if not is_equal_approx(dt, _last_dt):
+		for j in pos:
+			prev[j] = pos[j] - (pos[j] - prev[j]) * (dt / _last_dt)
+		_last_dt = dt
 	for j in pos:
 		var p := pos[j]
 		var k := clampf(strength[j] * muscle, 0.0, 1.0)
-		var vel := (p - prev[j]) * (0.985 if k < 0.05 else 0.90)
+		var vel := (p - prev[j]) * pow(0.985 if k < 0.05 else 0.90, beat)
 		prev[j] = p
 		p += vel + Vector3(0, -9.8 * (1.0 - k), 0) * dt * dt
-		pos[j] = p.lerp(target[j], k * k * 0.35)
+		pos[j] = p.lerp(target[j], 1.0 - pow(1.0 - k * k * 0.35, beat))
 	for i in 10:
 		for l in _links:
 			var a: StringName = l[0]

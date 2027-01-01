@@ -10,6 +10,10 @@ var contents: Array[Item] = []
 var worn := false
 var open := 0.0
 
+## Set when it is about to be taken by its top loop rather than gripped.
+var hang_next := false
+
+var _hanging := false
 var _lid: Node3D
 var _tab: Node3D
 var _puller: Node3D
@@ -20,10 +24,10 @@ func _ready() -> void:
 	title = "Backpack"
 	mass = 2.0
 	size = Vector3(0.32, 0.46, 0.24)
-	var canvas := Props._mat(Color(0.20, 0.215, 0.145), 0.95)
+	var canvas := Props._mat(Color(0.34, 0.35, 0.22), 0.95)
 	canvas.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var dark := Props._mat(Color(0.10, 0.105, 0.075), 0.95)
-	var lining := Props._mat(Color(0.16, 0.14, 0.10), 1.0)
+	var dark := Props._mat(Color(0.19, 0.19, 0.12), 0.95)
+	var lining := Props._mat(Color(0.30, 0.26, 0.18), 1.0)
 	var buckle := Props._mat(Color(0.3, 0.29, 0.25), 0.35, 0.8)
 	var w := ROOM.x
 	var h := ROOM.y
@@ -62,6 +66,28 @@ func _ready() -> void:
 	Props._add(_tab, ring, Props._mat(Color(0.75, 0.5, 0.08), 0.4, 0.5), Vector3.ZERO, Vector3(PI / 2, 0, 0))
 
 	box(Vector3(w + 0.03, h + 0.04, d + 0.03))
+
+
+func loop_position() -> Vector3:
+	return to_global(Vector3(0, ROOM.y / 2 + 0.03, -ROOM.z / 2 - 0.006))
+
+
+## Held by the loop it hangs straight down with the opening toward you. Gripped
+## anywhere else it turns with your hand, which is how you tip it out.
+func grabbed(hand: Node3D) -> void:
+	_hanging = hang_next or hand.global_position.distance_to(loop_position()) < 0.07
+	hang_next = false
+	super.grabbed(hand)
+
+
+func follow() -> void:
+	if not (held_by and _hanging and Game.player):
+		super.follow()
+		return
+	var z := (Game.player.camera.global_position - held_by.global_position) * Vector3(1, 0, 1)
+	z = z.normalized() if z.length() > 0.05 else Vector3.BACK
+	var b := Basis(Vector3.UP.cross(z), Vector3.UP, z)
+	global_transform = Transform3D(b, held_by.global_position - b * Vector3(0, ROOM.y / 2 + 0.03, -ROOM.z / 2 - 0.006))
 
 
 func _wall(s: Vector3, at: Vector3, mat: Material) -> void:

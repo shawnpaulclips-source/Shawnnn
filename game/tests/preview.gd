@@ -23,12 +23,18 @@ func _process(_dt: float) -> void:
 		cam.look_at_from_position(_eye, _look)
 
 
+## Stills only draw the frames they save. Needs --fixed-fps, and the filmed
+## shots leave the render loop on.
 func snap(title: String) -> void:
-	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/tmp/shots/%s.png" % title)
+	RenderingServer.render_loop_enabled = false
 
 
 func shot_stills() -> void:
+	RenderingServer.render_loop_enabled = false
 	for h in main.player.hands:
 		h.visible = false
 	_eye = Vector3(1.2, 1.6, 3.2)

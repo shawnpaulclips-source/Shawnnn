@@ -157,7 +157,7 @@ func _bell_button(steel: Material) -> void:
 
 func _signs() -> void:
 	label("THE HEAD.\nONLY THE HEAD.", Vector3(-W / 2 + 0.012, 1.75, 0.55), PI / 2, 150, Color(0.30, 0.012, 0.012))
-	label("GRIP  close your fist, grab, hold\nHIP  grab here for the knife\nA or X  flip the knife\nOVER YOUR SHOULDER  take the pack off\nYELLOW RING  pull to open the pack\nTRIGGER  flashlight\n\nBrace the body with one hand.\nPull the limb with the other.",
+	label("GRIP  close your fist, grab, hold\nHIP  grab here for the knife\nA or X  flip the knife\nB or Y  slow motion\nOVER YOUR SHOULDER  take the pack off\nYELLOW RING  pull to open the pack\nTRIGGER  flashlight\n\nBrace the body with one hand.\nPull the limb with the other.",
 		Vector3(W / 2 - 0.012, 1.55, 0.9), -PI / 2, 30, Color(0.80, 0.77, 0.62))
 
 
@@ -173,7 +173,7 @@ func label(text: String, at: Vector3, yaw: float, size: int, color: Color) -> vo
 	l.position = at
 	l.rotation.y = yaw
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	add_child(l)
 
 
