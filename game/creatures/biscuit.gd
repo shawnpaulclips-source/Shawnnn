@@ -101,12 +101,19 @@ func _set_mode(m: Mode) -> void:
 		want[w] = 0.0
 
 
+func _exit_tree() -> void:
+	# Changing levels takes it out of the tree and back. Nothing may stay in its teeth.
+	if prey and is_instance_valid(prey):
+		prey.release(_jaws)
+	prey = null
+
+
 # --- Each step ----------------------------------------------------------------
 
 func _physics_process(dt: float) -> void:
 	super._physics_process(dt)
 	var mouth := mouth_position()
-	_jaws.global_transform = Transform3D(global_basis.orthonormalized(), mouth)
+	_jaws.global_transform = Transform3D(global_basis.orthonormalized(), mouth - _place[&"Head"].basis.y * 0.035)
 	if carrying:
 		carrying.follow()
 	_place_collar()
@@ -714,6 +721,13 @@ func _release_prey() -> void:
 
 
 # --- Your hands on it ---------------------------------------------------------
+
+## Nudging it with a treat or a closed hand is not a punch.
+func blunt(source: int, was: Vector3, at: Vector3, radius: float, heaviness: float, open_hand: bool, dt: float) -> float:
+	if not open_hand and (at - was).length() / dt < 2.6:
+		return 0.0
+	return super.blunt(source, was, at, radius, heaviness, open_hand, dt)
+
 
 ## Called every step an open hand rests on it.
 func touched(bone: StringName, _source: int, at: Vector3, swing: Vector3, dt: float) -> bool:

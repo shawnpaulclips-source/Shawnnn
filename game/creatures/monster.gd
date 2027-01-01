@@ -296,7 +296,7 @@ func _read_hands(p: Player, dt: float) -> void:
 			var out := h.global_position - eye
 			if Vector2(out.x, out.z).length() > 0.26 and out.normalized().dot((sim.pos[&"UpperChest"] - eye).normalized()) > 0.4:
 				palm = true
-				if mood == Mood.FRIEND and near < 1.5 and _five_rest <= 0.0 and gesture not in [&"take", &"offer"]:
+				if mood == Mood.FRIEND and near < 1.5 and _five_rest <= 0.0 and gesture != &"take" and not presenting():
 					point_at = h.global_position
 					do(&"five", 0.4)
 	_menace = clampf(_menace + (dt if threat else -dt * 0.6), 0.0, 3.0)
@@ -374,6 +374,9 @@ func blunt(source: int, was: Vector3, at: Vector3, radius: float, heaviness: flo
 	if open_hand and mood != Mood.HOSTILE and mode != Mode.DEAD:
 		if gesture == &"five" or _five_rest > 0.0 or (at - was).length() / dt < 2.6:
 			return 0.0
+	# Neither is bumping it with the thing you are handing over.
+	if gesture in [&"take", &"offer"] and mood != Mood.HOSTILE and (at - was).length() / dt < 3.5:
+		return 0.0
 	var hit := super.blunt(source, was, at, radius, heaviness, open_hand, dt)
 	if hit > 0.0:
 		_felt(&"fist")

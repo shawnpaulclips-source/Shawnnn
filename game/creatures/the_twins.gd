@@ -154,6 +154,7 @@ func part(at: Vector3) -> void:
 	var friend := ross if ross.global_position.distance_to(you) <= cal.global_position.distance_to(you) else cal
 	var foe := cal if friend == ross else ross
 	if not friend.is_dead() and friend.mood != Monster.Mood.HOSTILE:
+		friend.forgiving_until = friend._t + 2.5
 		friend.set_mood(Monster.Mood.FRIEND)
 		friend.say("Oh. Oh, that is quiet. Thank you.")
 		friend.walk_to = friend.global_position + (friend.global_position - foe.global_position).normalized() * 1.5
