@@ -93,11 +93,13 @@ func _make_sky() -> void:
 	add_child(sky)
 	var s: Dictionary = RadSky.LOOKS[look]
 	_sun_full = s.sun_energy
-	_ambient_full = s.ambient_energy
+	# Night is dark, but you still have to find the breaker.
+	var lift := 1.8 if look == RadSky.Look.NIGHT else 1.0
+	_ambient_full = s.ambient_energy * lift
 	var m := WLBuild.material()
 	m.set_shader_parameter("sun_dir", sky.sun.basis.z)
 	m.set_shader_parameter("sun_color", s.sun)
-	m.set_shader_parameter("sky_color", (s.horizon as Color).lerp(s.ambient, 0.5))
+	m.set_shader_parameter("sky_color", (s.horizon as Color).lerp(s.ambient, 0.5) * lift)
 	_rain_sound = AudioStreamPlayer.new()
 	if Sfx._bank.has(&"rain_loop"):
 		_rain_sound.stream = Sfx._bank[&"rain_loop"][0]

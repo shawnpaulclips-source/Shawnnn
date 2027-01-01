@@ -418,7 +418,7 @@ func _burnt_out(h: WLHouse) -> void:
 		b.wall(w[0], w[1], 2.4, &"brick", &"brick", [], 0.14, ash, ash)
 	b.slab(Rect2(-4.8, -8.4, 6.3, 7.2), -2.5, 0.2, &"concrete", [], Color(0.6, 0.58, 0.55, 0.9))
 	# Fallen joists make the way back up.
-	b.stairs(Vector3(-0.35, 0, -4.2), Vector3(-4.1, -2.5, -3.6), 0.9, &"char", Color(1.5, 1.4, 1.4, 0.95))
+	b.stairs(Vector3(0.0, 0, -3.85), Vector3(-2.85, -2.5, -3.85), 0.9, &"char", Color(1.5, 1.4, 1.4, 0.95))
 	WLFurniture.rubble(b, Vector3(-1.2, -2.5, -2.9), 1.0, 14, &"floor", 12)
 	_make_pit(h)
 	safe = _make_safe(h, Vector3(0.9, -2.5, -7.7), -PI / 2)

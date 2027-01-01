@@ -31,9 +31,12 @@ var _reserve: Array[Dictionary] = []
 var _safe_spot := Transform3D.IDENTITY
 
 
+func _init() -> void:
+	look = RadSky.Look.NIGHT
+
+
 func build() -> void:
 	here = "FORT HALDEN"
-	look = RadSky.Look.NIGHT
 	storms = true
 	_weather = 200.0
 	ground_heat = 0.05
