@@ -19,10 +19,21 @@ var cap_ends: Dictionary[StringName, MeshInstance3D] = {}
 ## Meshes only shown once their region is opened.
 var inside: Array[MeshInstance3D] = []
 var eyes: Array[MeshInstance3D] = []
+## Small things that come out or off by hand: {name, mesh, kind, joint, centre}.
+var bits: Array[Dictionary] = []
 var is_standin := false
+## The whole untouched body in a few draw calls. Swapped for the separate
+## pieces by open() the first time anything cuts, breaks or pulls it.
+var whole: MeshInstance3D
+
+var _pieces: Array[MeshInstance3D] = []
+
+const FINGERS := ["Thumb", "Index", "Middle", "Ring", "Little"]
 
 static var _noise: NoiseTexture2D
 static var _shader: Shader
+static var _whole_cache: Dictionary[String, ArrayMesh] = {}
+static var _rest_cache: Dictionary[Mesh, ArrayMesh] = {}
 
 
 static func noise() -> NoiseTexture2D:
@@ -40,14 +51,20 @@ static func noise() -> NoiseTexture2D:
 	return _noise
 
 
-static func create(parent: Node3D) -> ZombieModel:
+## `path` picks another body with the same bone and part names. Empty or missing
+## falls back to the normal zombie, and that to the stand-in.
+static func create(parent: Node3D, path := "") -> ZombieModel:
 	var m := ZombieModel.new()
-	if ResourceLoader.exists(GLB):
-		m._from_scene(load(GLB).instantiate(), parent)
+	if path == "" or not ResourceLoader.exists(path):
+		path = GLB
+	if ResourceLoader.exists(path):
+		m._from_scene(load(path).instantiate(), parent)
 	else:
 		m.is_standin = true
+		path = "standin"
 		StandinBody.build(m, parent)
 	m._prepare()
+	m._merge(path)
 	return m
 
 
@@ -102,6 +119,58 @@ func _prepare() -> void:
 		elif skins.has(&"Torso"):
 			skins[joint] = skins[&"Torso"]
 	skins.erase(&"Torso")
+	for n: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		var kind := _bit_kind(String(n.name))
+		if kind != &"":
+			var joint := joint_of(n)
+			if joint != &"":
+				bits.append({"name": n.name, "mesh": n, "kind": kind, "joint": joint, "centre": rest_centre(n)})
+
+
+static func _bit_kind(title: String) -> StringName:
+	if title.begins_with("Organ_Eye"):
+		return &"eye"
+	if title.begins_with("Organ_") and title != "Organ_Brain":
+		return &"organ"
+	if title.begins_with("Rib_"):
+		return &"rib"
+	if title in ["Part_Jaw", "Jaw_Mesh"]:
+		return &"jaw"
+	for f: String in FINGERS:
+		if title == "Part_Left" + f or title == "Part_Right" + f:
+			return &"finger"
+	return &""
+
+
+## The simulated part a mesh moves with.
+func joint_of(n: MeshInstance3D) -> StringName:
+	var index := -1
+	if n.skin:
+		var arrays := n.mesh.surface_get_arrays(0)
+		var best := 0.0
+		for i in 4:
+			if arrays[Mesh.ARRAY_WEIGHTS][i] > best:
+				best = arrays[Mesh.ARRAY_WEIGHTS][i]
+				var bind: int = arrays[Mesh.ARRAY_BONES][i]
+				index = n.skin.get_bind_bone(bind)
+				if index < 0:
+					index = skeleton.find_bone(n.skin.get_bind_name(bind))
+	elif n.get_parent() is BoneAttachment3D:
+		index = skeleton.find_bone(n.get_parent().bone_name)
+	while index >= 0:
+		var b := StringName(skeleton.get_bone_name(index))
+		if BodyPlan.PARTS.has(b):
+			return b
+		index = skeleton.get_bone_parent(index)
+	return &""
+
+
+## Middle of a mesh in rest space.
+func rest_centre(n: MeshInstance3D) -> Vector3:
+	var c := n.mesh.get_aabb().get_center()
+	if n.skin == null and n.get_parent() is BoneAttachment3D:
+		return skeleton.get_bone_global_rest(skeleton.find_bone(n.get_parent().bone_name)) * (n.transform * c)
+	return c
 
 
 func _prepare_skin(n: MeshInstance3D, bone: String) -> void:
@@ -143,6 +212,8 @@ func _material(is_meat: bool, tex: Texture2D) -> ShaderMaterial:
 
 ## Copies vertex rest positions into CUSTOM0, where skinning cannot move them.
 static func with_rest_positions(mesh: Mesh) -> ArrayMesh:
+	if _rest_cache.has(mesh):
+		return _rest_cache[mesh]
 	var out := ArrayMesh.new()
 	for s in mesh.get_surface_count():
 		var arrays := mesh.surface_get_arrays(s)
@@ -157,7 +228,138 @@ static func with_rest_positions(mesh: Mesh) -> ArrayMesh:
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
 			Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		out.surface_set_material(s, mesh.surface_get_material(s))
+	if mesh.resource_path != "":
+		_rest_cache[mesh] = out
 	return out
+
+
+## Builds `whole` from everything visible, one surface per look.
+func _merge(key: String) -> void:
+	for n: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		if n.visible and not eyes.has(n):
+			_pieces.append(n)
+	if not _whole_cache.has(key):
+		_whole_cache[key] = _merged()
+	whole = MeshInstance3D.new()
+	whole.name = "Whole"
+	whole.mesh = _whole_cache[key]
+	skeleton.add_child(whole)
+	whole.skin = skeleton.create_skin_from_rest_transforms()
+	whole.skeleton = NodePath("..")
+	for s in whole.mesh.get_surface_count():
+		if whole.mesh.surface_get_name(s).begins_with("skin"):
+			# Each body paints its own old wounds.
+			whole.set_surface_override_material(s, whole.mesh.surface_get_material(s).duplicate())
+	for n in _pieces:
+		n.visible = false
+
+
+func _merged() -> ArrayMesh:
+	var groups: Dictionary[String, Dictionary] = {}
+	for n in _pieces:
+		for s in n.mesh.get_surface_count():
+			var mat := n.material_override if n.material_override else n.get_active_material(s)
+			var key := "plain"
+			if mat is ShaderMaterial:
+				key = "skin%s" % [mat.get_shader_parameter("albedo_tex")]
+			elif mat is BaseMaterial3D:
+				key = "%s%s" % [mat.albedo_color, mat.albedo_texture]
+			if not groups.has(key):
+				groups[key] = {"mat": mat, "v": PackedVector3Array(), "n": PackedVector3Array(), "u": PackedVector2Array(),
+					"b": PackedInt32Array(), "w": PackedFloat32Array(), "c": PackedFloat32Array(), "i": PackedInt32Array()}
+			_append(groups[key], n, n.mesh.surface_get_arrays(s))
+	var out := ArrayMesh.new()
+	for key in groups:
+		var g := groups[key]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = g.v
+		arrays[Mesh.ARRAY_NORMAL] = g.n
+		arrays[Mesh.ARRAY_TEX_UV] = g.u
+		arrays[Mesh.ARRAY_BONES] = g.b
+		arrays[Mesh.ARRAY_WEIGHTS] = g.w
+		arrays[Mesh.ARRAY_CUSTOM0] = g.c
+		arrays[Mesh.ARRAY_INDEX] = g.i
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+			Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		var at := out.get_surface_count() - 1
+		if key.begins_with("skin"):
+			var mat: ShaderMaterial = g.mat.duplicate()
+			mat.shader = load("res://shaders/flesh_intact.gdshader")
+			out.surface_set_material(at, mat)
+			out.surface_set_name(at, "skin%d" % at)
+		else:
+			out.surface_set_material(at, g.mat)
+	return out
+
+
+func _append(g: Dictionary, n: MeshInstance3D, a: Array) -> void:
+	var base: int = g.v.size()
+	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var fix := Transform3D.IDENTITY
+	var single := -1
+	if n.skin == null and n.get_parent() is BoneAttachment3D:
+		single = skeleton.find_bone(n.get_parent().bone_name)
+		fix = skeleton.get_bone_global_rest(single) * n.transform
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	if single >= 0 or a[Mesh.ARRAY_BONES] == null:
+		for i in verts.size():
+			bones.append_array([maxi(single, 0), 0, 0, 0])
+			weights.append_array([1.0, 0.0, 0.0, 0.0])
+	else:
+		var per: int = a[Mesh.ARRAY_BONES].size() / verts.size()
+		var to_bone := PackedInt32Array()
+		for i in n.skin.get_bind_count():
+			var b := n.skin.get_bind_bone(i)
+			to_bone.append(b if b >= 0 else skeleton.find_bone(n.skin.get_bind_name(i)))
+		for i in verts.size():
+			for k in 4:
+				bones.append(to_bone[a[Mesh.ARRAY_BONES][i * per + k]])
+				weights.append(a[Mesh.ARRAY_WEIGHTS][i * per + k])
+	for i in verts.size():
+		var v := fix * verts[i]
+		g.v.append(v)
+		g.n.append(fix.basis * norms[i])
+		g.c.append_array([v.x, v.y, v.z])
+	if a[Mesh.ARRAY_TEX_UV] != null:
+		g.u.append_array(a[Mesh.ARRAY_TEX_UV])
+	else:
+		var blank := PackedVector2Array()
+		blank.resize(verts.size())
+		g.u.append_array(blank)
+	g.b.append_array(bones)
+	g.w.append_array(weights)
+	if a[Mesh.ARRAY_INDEX] != null:
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			g.i.append(base + i)
+	else:
+		for i in verts.size():
+			g.i.append(base + i)
+
+
+## Swaps the merged body for its separate pieces.
+func open() -> void:
+	if not whole.visible:
+		return
+	whole.visible = false
+	for n in _pieces:
+		if is_instance_valid(n):
+			n.visible = true
+	_pieces.clear()
+
+
+func paint_old_wounds(a: PackedVector4Array, b: PackedVector4Array) -> void:
+	var n := a.size()
+	a.resize(4)
+	b.resize(4)
+	for s in whole.mesh.get_surface_count():
+		var mat := whole.get_surface_override_material(s)
+		if mat is ShaderMaterial:
+			mat.set_shader_parameter("wound_a", a)
+			mat.set_shader_parameter("wound_b", b)
+			mat.set_shader_parameter("wound_count", n)
 
 
 func pose(joints: Dictionary[StringName, Vector3], turns: Dictionary[StringName, Basis], jaw: float) -> void:

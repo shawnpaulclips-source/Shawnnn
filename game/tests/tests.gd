@@ -459,3 +459,200 @@ func test_every_level_loads() -> void:
 		main._enter(id)
 		await steps(40)
 		check(main.player.global_position.y > -1.0, "%s has a floor under the start" % id)
+
+
+func bit(title: StringName) -> Dictionary:
+	return z.model.bits.filter(func(b: Dictionary) -> bool: return b.name == title)[0]
+
+
+func at_bit(title: StringName) -> Vector3:
+	return z._part_transform(bit(title).joint) * (bit(title).centre as Vector3)
+
+
+func pluck(title: StringName, out: Vector3) -> void:
+	hand.global_position = at_bit(title)
+	hand.grip = 1.0
+	await steps(1)
+	await move(hand, hand.global_position + out, 1.0)
+
+
+func test_eyes_come_out_and_blind_it() -> void:
+	await stand()
+	await pluck(&"Organ_EyeL", Vector3(0, 0, 0.14))
+	check(hand.item is BitItem and hand.item.kind == &"eye", "an eye in your hand")
+	hand.grip = 0.0
+	await steps(30)
+	await pluck(&"Organ_EyeR", Vector3(0, 0, 0.14))
+	check(z.is_blind(), "blind with both gone")
+	check(not z.is_dead(), "but not dead")
+
+
+func test_a_finger_breaks_then_comes_off() -> void:
+	await stand()
+	hand.global_position = at_bit(&"Part_LeftMiddle") + Vector3(0, -0.01, 0.01)
+	hand.grip = 1.0
+	await steps(1)
+	await move(hand, hand.global_position + Vector3(0, -0.06, 0.0), 1.0)
+	check(z.broken.size() == 1 and z.missing.is_empty(), "snapped, still attached")
+	check(z.grip_of("Left") < 1.0, "weaker grip")
+	await move(hand, hand.global_position + Vector3(0, -0.08, 0.0), 1.0)
+	check(z.missing.size() == 1, "off")
+
+
+func test_heart_needs_a_hole_first() -> void:
+	await stand()
+	await pluck(&"Organ_Heart", Vector3(0, 0, 0.3))
+	check(not z.missing.has(&"Organ_Heart"), "not through closed skin")
+	hand.grip = 0.0
+	await steps(60)
+	hold_knife(Vector3.FORWARD)
+	var chest := at_bit(&"Organ_Heart")
+	hand.global_position = chest + Vector3(0, 0, 0.6)
+	hand._blade_was.clear()
+	await steps(1)
+	await move(hand, chest + Vector3(0, 0, 0.25), 2.0)
+	await move(hand, chest + Vector3(0, 0, 0.7), 2.0)
+	hand.grip = 0.0
+	await steps(40)
+	# One hand widens the wound, then goes in for the heart.
+	other.global_position = at_bit(&"Organ_Heart") + Vector3(0, 0, 0.10)
+	other.grip = 1.0
+	await steps(1)
+	await move(other, other.global_position + Vector3(0.2, 0, 0), 1.0)
+	other.grip = 0.0
+	await steps(40)
+	await pluck(&"Organ_Heart", Vector3(0, 0, 0.3))
+	check(z.missing.has(&"Organ_Heart"), "heart is out")
+	check(hand.item is BitItem, "and in your hand")
+	check(not z.is_dead(), "it does not care")
+
+
+func test_rib_is_a_weapon() -> void:
+	await stand()
+	var rib := z.take_out(bit(&"Rib_L_05"), hand)
+	check(rib.has_blade(), "a rib stabs")
+	for i in 5:
+		rib.wear_out()
+	check(not rib.has_blade(), "for about five stabs")
+
+
+func test_playing_dead_until_you_look_away() -> void:
+	var d := Zombie.new()
+	d.playing_dead = true
+	room.spawn(d, Vector3(0, 0, 0.9))
+	main.player.camera.look_at(Vector3(0, 0.3, 0.9))
+	await steps(120)
+	check(d.mode == Zombie.Mode.WAITING and d.head_position().y < 0.6, "lies still while watched")
+	main.player.camera.look_at(Vector3(0, 1.6, 8))
+	await steps(5)
+	check(d.mode != Zombie.Mode.WAITING, "gets up behind your back")
+
+
+func test_pack_blocks_a_bite() -> void:
+	var pack := main.player.pack
+	hand.global_position = main.player.back_position() + Vector3(0.1, 0.1, 0)
+	await steps(1)
+	hand.grip = 1.0
+	await steps(2)
+	hand.global_position = main.player.camera.global_position + Vector3(0, -0.2, -0.45)
+	await steps(2)
+	main.player.hurt(20.0, main.player.camera.global_position + Vector3(0, 0, -1))
+	check(main.player.health == 100.0, "blocked from the front")
+	main.player.hurt(20.0, main.player.camera.global_position + Vector3(0, 0, 1))
+	check(main.player.health == 80.0, "not from behind")
+
+
+func test_slow_motion_slows_the_world_not_your_hands() -> void:
+	z.target = main.player
+	z.wake()
+	await steps(150)
+	var from := z.global_position
+	await steps(72)
+	var normal := z.global_position.distance_to(from)
+	Game.set_slow(true)
+	from = z.global_position
+	await steps(72)
+	var slowed := z.global_position.distance_to(from)
+	check(slowed < normal * 0.5 and slowed > 0.02, "zombie moved %.2f, then %.2f" % [normal, slowed])
+	hold_knife(Vector3.FORWARD)
+	await slash(mid(&"UpperChest"), Vector3.RIGHT, Vector3.FORWARD, 5.0)
+	check(absf(hand.velocity.length() - 5.0) < 0.6, "hand speed still reads %.1f" % hand.velocity.length())
+	for j in z.sim.pos:
+		check(joint(j).distance_to(z.global_position) < 2.2, "body stays together")
+	Game.set_slow(false)
+	check(Engine.time_scale == 1.0, "and back to normal")
+
+
+func test_tied_wrists_stay_together() -> void:
+	await stand()
+	z.sim.tie(&"LeftHand", &"RightHand", 0.06)
+	await steps(120)
+	check(joint(&"LeftHand").distance_to(joint(&"RightHand")) < 0.12, "wrists bound")
+	z.sim.untie()
+	await steps(120)
+	check(joint(&"LeftHand").distance_to(joint(&"RightHand")) > 0.12, "and freed")
+
+
+func test_a_living_person_bleeds_out() -> void:
+	await stand()
+	z.wounds.mortal = true
+	z.sever(&"LeftLowerArm")
+	check(not z.is_dead(), "not at once")
+	z.wounds.blood = 0.02
+	await steps(60)
+	check(z.is_dead(), "but it kills")
+
+
+func test_untouched_body_is_cheap_and_opens_when_cut() -> void:
+	await stand()
+	var shown := func() -> int: return z.model.skeleton.find_children("*", "MeshInstance3D", true, false).filter(
+		func(n: MeshInstance3D) -> bool: return n.visible).size()
+	check(z.model.whole.visible and z.model.whole.mesh.get_surface_count() <= 4, "one mesh, %d surfaces" % z.model.whole.mesh.get_surface_count())
+	check(shown.call() <= 3, "only the body and eyes are drawn, %d" % shown.call())
+	hold_knife(Vector3.FORWARD)
+	await slash(mid(&"Chest"), Vector3.RIGHT, Vector3.FORWARD)
+	check(not z.model.whole.visible and shown.call() > 10, "pieces take over")
+
+
+func test_far_zombie_runs_slower_but_still_arrives() -> void:
+	z.target = main.player
+	z.wake()
+	main.player.global_position = Vector3(0, 0, 14)
+	var from := z.global_position
+	await steps(216)
+	check(z._rate() == 4 or z._rate() == 2, "reduced rate")
+	var went := z.global_position.distance_to(from)
+	check(went > 0.8, "walks at normal speed, %.2f m in 3 s" % went)
+	check(joint(&"Head").y > 1.2, "and stays upright")
+
+
+func test_zombie_stands_on_a_raised_floor() -> void:
+	room.block(Vector3(2, 0.2, 2), Vector3(-1.5, 1.0, 2.5), null)
+	await steps(2)
+	var up := room.spawn(Zombie.new(), Vector3(-1.5, 1.3, 2.5)) as Zombie
+	up.target = null
+	up.wake()
+	await steps(120)
+	check(absf(up.global_position.y - 1.1) < 0.02, "feet at %.2f" % up.global_position.y)
+	up.wounds.stab_brain()
+	up._die()
+	await steps(150)
+	check(up.sim.pos[&"Hips"].y > 1.0, "and its body lies there too")
+
+
+func test_second_zombie_is_quick_to_make() -> void:
+	var t := Time.get_ticks_usec()
+	room.spawn(Zombie.new(), Vector3(2, 0, 2))
+	print("      made in %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+
+
+func test_bound_zombie_cannot_claw_or_walk() -> void:
+	z.target = main.player
+	z.bound[&"wrists"] = true
+	z.bound[&"ankles"] = true
+	z.wake()
+	check(z.grip_of("Left") == 0.0, "no claws")
+	await steps(200)
+	var from := z.global_position
+	await steps(150)
+	check(z.mode == Zombie.Mode.CRAWLING and z.global_position.distance_to(from) < 0.15, "writhes in place")

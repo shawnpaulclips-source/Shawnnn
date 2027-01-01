@@ -82,6 +82,7 @@ func _enter(id: StringName) -> void:
 		change_level(next if next != &"" and Game.has_level(next) else Game.after(id)))
 	player.place(level.start)
 	level.begin(player)
+	Gore.warm_up(player.camera)
 	Game.level_changed.emit(id)
 
 
