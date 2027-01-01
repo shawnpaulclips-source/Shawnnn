@@ -149,3 +149,27 @@ func _stroke(at: Vector3, along: Vector3, speed: float) -> void:
 	var fist := at + Vector3(0, 0, 0.165)
 	await move(hand, fist - along.normalized() * 0.38, 2.0)
 	await move(hand, fist + along.normalized() * 0.38, speed)
+
+
+## One still from the start of each level, with its draw calls and triangles.
+func shot_levels() -> void:
+	RenderingServer.render_loop_enabled = false
+	cam.queue_free()
+	cam = null
+	var only := OS.get_environment("LEVEL")
+	for id in Game.ORDER:
+		if not Game.has_level(id) or (only != "" and only != id):
+			continue
+		main._leave()
+		main._enter(id)
+		main.player._black = 0.0
+		main.player.camera.make_current()
+		await steps(200)
+		main.player._black = 0.0
+		for turn in 3:
+			main.player.origin.rotation.y += TAU / 3.0 if turn > 0 else 0.0
+			await steps(4)
+			await snap("%s_%d" % [id, turn])
+			print("%s %d: %d draws, %dk triangles" % [id, turn,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
