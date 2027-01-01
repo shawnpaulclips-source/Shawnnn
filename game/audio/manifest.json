@@ -314,28 +314,28 @@
    "file": "sfx/knife_slice_01.wav",
    "id": "knife_slice",
    "category": "gore",
-   "seconds": 0.14,
+   "seconds": 0.3,
    "loop": false
   },
   {
    "file": "sfx/knife_slice_02.wav",
    "id": "knife_slice",
    "category": "gore",
-   "seconds": 0.15,
+   "seconds": 0.31,
    "loop": false
   },
   {
    "file": "sfx/knife_slice_03.wav",
    "id": "knife_slice",
    "category": "gore",
-   "seconds": 0.16,
+   "seconds": 0.32,
    "loop": false
   },
   {
    "file": "sfx/knife_slice_04.wav",
    "id": "knife_slice",
    "category": "gore",
-   "seconds": 0.16,
+   "seconds": 0.32,
    "loop": false
   },
   {
