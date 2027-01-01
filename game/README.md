@@ -70,7 +70,8 @@ Hands are also in group `player_hand`, and the player in group `player`.
 
 `Gore.spray(at, direction, 0..1)`, `Gore.drip(at)`. `Sfx.play(&"gunshot_rifle", at, volume_db)`, `Sfx.loop(name, parent, volume_db)`.
 
-`shaders/flesh.gdshader` draws skin, meat and wound holes. Any replacement must keep: `wound_a[24]` (vec4: start xyz, radius),
+Skin, blood, sky and light effects come from `shaders/gore/`; its own README lists them. `shaders/flesh.gdshader` is a
+cheaper skin to fall back to. Any skin shader must keep: `wound_a[24]` (vec4: start xyz, radius),
 `wound_b[24]` (vec4: end xyz, depth 0..1, negative when old), `int wound_count`, `bool is_meat`, `float shrink`,
 `sampler2D albedo_tex`, `bool has_albedo`, `sampler2D noise_tex`. Positions are rest-pose skeleton space, which
 each vertex carries in `CUSTOM0.xyz`.
