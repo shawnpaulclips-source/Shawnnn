@@ -8,3 +8,7 @@
 | Sounds marked `synthesized` | Made from math for this project | No outside license |
 
 No third-party recordings are in this folder. If one is added, list its file, author, link and license here.
+
+Files in `music/` are original. They were composed and synthesized for this game, with no samples and no outside license.
+
+The `zombie_say_*` and `zombie_laugh` files take their words from Flite, the free speech engine by Carnegie Mellon University (http://cmuflite.org, voice `rms`, permissive license that allows commercial use), shaped through the zombie growls in this folder.

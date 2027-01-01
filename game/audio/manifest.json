@@ -1536,6 +1536,1318 @@
    "seconds": 0.2,
    "loop": false,
    "made_from": "synthesized dry boot step"
+  },
+  {
+   "file": "music/music_calm_loop.ogg",
+   "id": "music_calm_loop",
+   "category": "music",
+   "seconds": 48.0,
+   "loop": true,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_tense_loop.ogg",
+   "id": "music_tense_loop",
+   "category": "music",
+   "seconds": 48.0,
+   "loop": true,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_chase_loop.ogg",
+   "id": "music_chase_loop",
+   "category": "music",
+   "seconds": 48.0,
+   "loop": true,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_night_loop.ogg",
+   "id": "music_night_loop",
+   "category": "music",
+   "seconds": 60.0,
+   "loop": true,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_sting_01.ogg",
+   "id": "music_sting_01",
+   "category": "music",
+   "seconds": 6.5,
+   "loop": false,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_sting_02.ogg",
+   "id": "music_sting_02",
+   "category": "music",
+   "seconds": 7.0,
+   "loop": false,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_sting_03.ogg",
+   "id": "music_sting_03",
+   "category": "music",
+   "seconds": 6.0,
+   "loop": false,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_house_piano_loop.ogg",
+   "id": "music_house_piano_loop",
+   "category": "music",
+   "seconds": 30.0,
+   "loop": true,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_house_record_loop.ogg",
+   "id": "music_house_record_loop",
+   "category": "music",
+   "seconds": 24.0,
+   "loop": true,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "music/music_shop_radio_loop.ogg",
+   "id": "music_shop_radio_loop",
+   "category": "music",
+   "seconds": 32.0,
+   "loop": true,
+   "made_from": "original, composed and synthesized for this game"
+  },
+  {
+   "file": "sfx/zombie_say_day1_01.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 2.22,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "hungry",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_02.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 1.81,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "meat",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_03.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 2.03,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "you",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_04.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 1.89,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "come",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_05.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 1.61,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "eat",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_06.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 2.04,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "hurts",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_07.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 2.11,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "mine",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_08.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 1.87,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "no",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_09.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 1.94,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "food",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day1_10.wav",
+   "id": "zombie_say_day1",
+   "category": "zombie",
+   "seconds": 1.87,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "blood",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_01.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 1.91,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Fuck you!",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_02.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.31,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "I smell you.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_03.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.1,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Where are you?",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_04.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.69,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Come out, fucker.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_05.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.31,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Gonna eat you.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_06.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.93,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Shit. Shit. Shit.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_07.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.23,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "I hear you.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_08.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.1,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Not dead.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_09.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 3.04,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Open the fucking door.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_10.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.19,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Fucking meat.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_11.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.21,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Get over here.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day3_12.wav",
+   "id": "zombie_say_day3",
+   "category": "zombie",
+   "seconds": 2.89,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Bite you, bitch.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_01.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 2.38,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "I know you're in there.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_02.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 2.87,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "You can't sleep forever.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_03.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 3.74,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "We learned how doors work, asshole.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_04.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 3.69,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Put the gun down. I'll make it quick.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_05.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 2.54,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "I remember my name.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_06.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 3.61,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Go around the back. Cut them off.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_07.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 3.11,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "You should have boarded the window.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_08.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 2.73,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Keep hiding. I like it.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_09.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 2.91,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "You smell like my wife.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_10.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 2.09,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Bring the hammer.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_11.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 2.88,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "There's only one of you.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_day7_12.wav",
+   "id": "zombie_say_day7",
+   "category": "zombie",
+   "seconds": 3.07,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Save me the fucking face.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_angry_01.wav",
+   "id": "zombie_say_angry",
+   "category": "zombie",
+   "seconds": 1.97,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Fuck you!",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_angry_02.wav",
+   "id": "zombie_say_angry",
+   "category": "zombie",
+   "seconds": 2.45,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "What did you say?",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_angry_03.wav",
+   "id": "zombie_say_angry",
+   "category": "zombie",
+   "seconds": 3.31,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "I'll rip your fucking tongue out!",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_angry_04.wav",
+   "id": "zombie_say_angry",
+   "category": "zombie",
+   "seconds": 2.32,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Say it again!",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_angry_05.wav",
+   "id": "zombie_say_angry",
+   "category": "zombie",
+   "seconds": 2.32,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "You little bitch!",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_angry_06.wav",
+   "id": "zombie_say_angry",
+   "category": "zombie",
+   "seconds": 2.85,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Shut your fucking mouth!",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_scared_01.wav",
+   "id": "zombie_say_scared",
+   "category": "zombie",
+   "seconds": 2.1,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "You're scared.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_scared_02.wav",
+   "id": "zombie_say_scared",
+   "category": "zombie",
+   "seconds": 2.98,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "I can hear you shaking.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_scared_03.wav",
+   "id": "zombie_say_scared",
+   "category": "zombie",
+   "seconds": 2.34,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Cry for me.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_scared_04.wav",
+   "id": "zombie_say_scared",
+   "category": "zombie",
+   "seconds": 2.96,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Nobody is coming.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_scared_05.wav",
+   "id": "zombie_say_scared",
+   "category": "zombie",
+   "seconds": 2.82,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Run, little meat.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_friend_01.wav",
+   "id": "zombie_say_friend",
+   "category": "zombie",
+   "seconds": 1.62,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Boss.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_friend_02.wav",
+   "id": "zombie_say_friend",
+   "category": "zombie",
+   "seconds": 1.91,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "I follow.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_friend_03.wav",
+   "id": "zombie_say_friend",
+   "category": "zombie",
+   "seconds": 1.84,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Eat him?",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_friend_04.wav",
+   "id": "zombie_say_friend",
+   "category": "zombie",
+   "seconds": 2.38,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "I stay with you.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_friend_05.wav",
+   "id": "zombie_say_friend",
+   "category": "zombie",
+   "seconds": 3.49,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "Mine. Not yours. My boss.",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_friend_06.wav",
+   "id": "zombie_say_friend",
+   "category": "zombie",
+   "seconds": 1.72,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "More?",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_gagged_01.wav",
+   "id": "zombie_say_gagged",
+   "category": "zombie",
+   "seconds": 3.58,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(muffled)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_gagged_02.wav",
+   "id": "zombie_say_gagged",
+   "category": "zombie",
+   "seconds": 2.43,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(muffled)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_gagged_03.wav",
+   "id": "zombie_say_gagged",
+   "category": "zombie",
+   "seconds": 2.59,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(muffled)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_say_gagged_04.wav",
+   "id": "zombie_say_gagged",
+   "category": "zombie",
+   "seconds": 2.44,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(muffled)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_laugh_01.wav",
+   "id": "zombie_laugh",
+   "category": "zombie",
+   "seconds": 2.86,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(laughs)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_laugh_02.wav",
+   "id": "zombie_laugh",
+   "category": "zombie",
+   "seconds": 2.61,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(laughs)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_laugh_03.wav",
+   "id": "zombie_laugh",
+   "category": "zombie",
+   "seconds": 3.12,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(laughs)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_laugh_04.wav",
+   "id": "zombie_laugh",
+   "category": "zombie",
+   "seconds": 3.6,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(laughs)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/zombie_laugh_05.wav",
+   "id": "zombie_laugh",
+   "category": "zombie",
+   "seconds": 3.22,
+   "loop": false,
+   "made_from": "free flite speech voice shaped through our zombie growls",
+   "text": "(laughs)",
+   "speaker": "zombie"
+  },
+  {
+   "file": "sfx/player_hurt_01.wav",
+   "id": "player_hurt",
+   "category": "player",
+   "seconds": 0.69,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/player_hurt_02.wav",
+   "id": "player_hurt",
+   "category": "player",
+   "seconds": 0.55,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/player_hurt_03.wav",
+   "id": "player_hurt",
+   "category": "player",
+   "seconds": 0.64,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/player_stabbed_01.wav",
+   "id": "player_stabbed",
+   "category": "player",
+   "seconds": 0.71,
+   "loop": false,
+   "made_from": "placeholder voice: knife_stab with zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/player_stabbed_02.wav",
+   "id": "player_stabbed",
+   "category": "player",
+   "seconds": 0.59,
+   "loop": false,
+   "made_from": "placeholder voice: knife_stab with zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/player_stabbed_03.wav",
+   "id": "player_stabbed",
+   "category": "player",
+   "seconds": 0.73,
+   "loop": false,
+   "made_from": "placeholder voice: knife_stab with zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/player_pant_loop.ogg",
+   "id": "player_pant_loop",
+   "category": "player",
+   "seconds": 6.0,
+   "loop": true,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/player_catch_breath_01.wav",
+   "id": "player_catch_breath",
+   "category": "player",
+   "seconds": 6.4,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/blood_spray_01.wav",
+   "id": "blood_spray",
+   "category": "gore",
+   "seconds": 1.26,
+   "loop": false,
+   "made_from": "synthesized spray with flesh_tear and blood_drip"
+  },
+  {
+   "file": "sfx/blood_spray_02.wav",
+   "id": "blood_spray",
+   "category": "gore",
+   "seconds": 1.1,
+   "loop": false,
+   "made_from": "synthesized spray with flesh_tear and blood_drip"
+  },
+  {
+   "file": "sfx/blood_spray_03.wav",
+   "id": "blood_spray",
+   "category": "gore",
+   "seconds": 1.15,
+   "loop": false,
+   "made_from": "synthesized spray with flesh_tear and blood_drip"
+  },
+  {
+   "file": "sfx/blood_spray_04.wav",
+   "id": "blood_spray",
+   "category": "gore",
+   "seconds": 1.26,
+   "loop": false,
+   "made_from": "synthesized spray with flesh_tear and blood_drip"
+  },
+  {
+   "file": "sfx/blood_spurt_loop.ogg",
+   "id": "blood_spurt_loop",
+   "category": "gore",
+   "seconds": 4.8,
+   "loop": true,
+   "made_from": "synthesized spray with blood_drip, 75 beats a minute"
+  },
+  {
+   "file": "sfx/bandage_tear_01.wav",
+   "id": "bandage_tear",
+   "category": "player",
+   "seconds": 0.6,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/bandage_tear_02.wav",
+   "id": "bandage_tear",
+   "category": "player",
+   "seconds": 0.75,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/bandage_tear_03.wav",
+   "id": "bandage_tear",
+   "category": "player",
+   "seconds": 0.53,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/bandage_wrap_01.wav",
+   "id": "bandage_wrap",
+   "category": "player",
+   "seconds": 1.58,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/bandage_wrap_02.wav",
+   "id": "bandage_wrap",
+   "category": "player",
+   "seconds": 2.08,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/bandage_wrap_03.wav",
+   "id": "bandage_wrap",
+   "category": "player",
+   "seconds": 1.58,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/bone_splinter_01.wav",
+   "id": "bone_splinter",
+   "category": "gore",
+   "seconds": 0.53,
+   "loop": false,
+   "made_from": "reworked from bone_break and flesh_tear with synthesized splinters"
+  },
+  {
+   "file": "sfx/bone_splinter_02.wav",
+   "id": "bone_splinter",
+   "category": "gore",
+   "seconds": 0.81,
+   "loop": false,
+   "made_from": "reworked from bone_break and flesh_tear with synthesized splinters"
+  },
+  {
+   "file": "sfx/bone_splinter_03.wav",
+   "id": "bone_splinter",
+   "category": "gore",
+   "seconds": 0.87,
+   "loop": false,
+   "made_from": "reworked from bone_break and flesh_tear with synthesized splinters"
+  },
+  {
+   "file": "sfx/bone_splinter_04.wav",
+   "id": "bone_splinter",
+   "category": "gore",
+   "seconds": 0.72,
+   "loop": false,
+   "made_from": "reworked from bone_break and flesh_tear with synthesized splinters"
+  },
+  {
+   "file": "sfx/bone_snap_big_01.wav",
+   "id": "bone_snap_big",
+   "category": "gore",
+   "seconds": 0.32,
+   "loop": false,
+   "made_from": "reworked from bone_break with synthesized crack"
+  },
+  {
+   "file": "sfx/bone_snap_big_02.wav",
+   "id": "bone_snap_big",
+   "category": "gore",
+   "seconds": 0.35,
+   "loop": false,
+   "made_from": "reworked from bone_break with synthesized crack"
+  },
+  {
+   "file": "sfx/bone_snap_big_03.wav",
+   "id": "bone_snap_big",
+   "category": "gore",
+   "seconds": 0.33,
+   "loop": false,
+   "made_from": "reworked from bone_break with synthesized crack"
+  },
+  {
+   "file": "sfx/jaw_break_01.wav",
+   "id": "jaw_break",
+   "category": "gore",
+   "seconds": 0.33,
+   "loop": false,
+   "made_from": "reworked from punch and bone_break"
+  },
+  {
+   "file": "sfx/jaw_break_02.wav",
+   "id": "jaw_break",
+   "category": "gore",
+   "seconds": 0.53,
+   "loop": false,
+   "made_from": "reworked from punch and bone_break"
+  },
+  {
+   "file": "sfx/jaw_break_03.wav",
+   "id": "jaw_break",
+   "category": "gore",
+   "seconds": 0.53,
+   "loop": false,
+   "made_from": "reworked from punch and bone_break"
+  },
+  {
+   "file": "sfx/face_crush_01.wav",
+   "id": "face_crush",
+   "category": "gore",
+   "seconds": 0.59,
+   "loop": false,
+   "made_from": "reworked from skull_crack and organ_squish"
+  },
+  {
+   "file": "sfx/face_crush_02.wav",
+   "id": "face_crush",
+   "category": "gore",
+   "seconds": 0.73,
+   "loop": false,
+   "made_from": "reworked from skull_crack and organ_squish"
+  },
+  {
+   "file": "sfx/face_crush_03.wav",
+   "id": "face_crush",
+   "category": "gore",
+   "seconds": 0.62,
+   "loop": false,
+   "made_from": "reworked from skull_crack and organ_squish"
+  },
+  {
+   "file": "sfx/face_crush_04.wav",
+   "id": "face_crush",
+   "category": "gore",
+   "seconds": 0.95,
+   "loop": false,
+   "made_from": "reworked from skull_crack and organ_squish"
+  },
+  {
+   "file": "sfx/hand_crush_01.wav",
+   "id": "hand_crush",
+   "category": "gore",
+   "seconds": 0.53,
+   "loop": false,
+   "made_from": "reworked from bone_break and organ_squish"
+  },
+  {
+   "file": "sfx/hand_crush_02.wav",
+   "id": "hand_crush",
+   "category": "gore",
+   "seconds": 0.49,
+   "loop": false,
+   "made_from": "reworked from bone_break and organ_squish"
+  },
+  {
+   "file": "sfx/hand_crush_03.wav",
+   "id": "hand_crush",
+   "category": "gore",
+   "seconds": 0.52,
+   "loop": false,
+   "made_from": "reworked from bone_break and organ_squish"
+  },
+  {
+   "file": "sfx/bruise_hit_01.wav",
+   "id": "bruise_hit",
+   "category": "gore",
+   "seconds": 0.39,
+   "loop": false,
+   "made_from": "reworked from punch"
+  },
+  {
+   "file": "sfx/bruise_hit_02.wav",
+   "id": "bruise_hit",
+   "category": "gore",
+   "seconds": 0.45,
+   "loop": false,
+   "made_from": "reworked from punch"
+  },
+  {
+   "file": "sfx/bruise_hit_03.wav",
+   "id": "bruise_hit",
+   "category": "gore",
+   "seconds": 0.35,
+   "loop": false,
+   "made_from": "reworked from punch"
+  },
+  {
+   "file": "sfx/bruise_hit_04.wav",
+   "id": "bruise_hit",
+   "category": "gore",
+   "seconds": 0.42,
+   "loop": false,
+   "made_from": "reworked from punch"
+  },
+  {
+   "file": "sfx/body_fall_01.wav",
+   "id": "body_fall",
+   "category": "gore",
+   "seconds": 0.43,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/body_fall_02.wav",
+   "id": "body_fall",
+   "category": "gore",
+   "seconds": 0.5,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/body_fall_03.wav",
+   "id": "body_fall",
+   "category": "gore",
+   "seconds": 0.4,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/zombie_eat_01.wav",
+   "id": "zombie_eat",
+   "category": "zombie",
+   "seconds": 3.75,
+   "loop": false,
+   "made_from": "reworked from zombie_dog_eat, organ_squish and flesh_tear"
+  },
+  {
+   "file": "sfx/zombie_eat_02.wav",
+   "id": "zombie_eat",
+   "category": "zombie",
+   "seconds": 4.17,
+   "loop": false,
+   "made_from": "reworked from zombie_dog_eat, organ_squish and flesh_tear"
+  },
+  {
+   "file": "sfx/hammer_wood_01.wav",
+   "id": "hammer_wood",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/hammer_wood_02.wav",
+   "id": "hammer_wood",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/hammer_wood_03.wav",
+   "id": "hammer_wood",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/hammer_wood_04.wav",
+   "id": "hammer_wood",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/nail_drive_01.wav",
+   "id": "nail_drive",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized, 01 to 05 rise in pitch as the nail goes in"
+  },
+  {
+   "file": "sfx/nail_drive_02.wav",
+   "id": "nail_drive",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized, 01 to 05 rise in pitch as the nail goes in"
+  },
+  {
+   "file": "sfx/nail_drive_03.wav",
+   "id": "nail_drive",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized, 01 to 05 rise in pitch as the nail goes in"
+  },
+  {
+   "file": "sfx/nail_drive_04.wav",
+   "id": "nail_drive",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized, 01 to 05 rise in pitch as the nail goes in"
+  },
+  {
+   "file": "sfx/nail_drive_05.wav",
+   "id": "nail_drive",
+   "category": "tool",
+   "seconds": 0.25,
+   "loop": false,
+   "made_from": "synthesized, 01 to 05 rise in pitch as the nail goes in"
+  },
+  {
+   "file": "sfx/nail_bend_01.wav",
+   "id": "nail_bend",
+   "category": "tool",
+   "seconds": 0.78,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/nail_flesh_01.wav",
+   "id": "nail_flesh",
+   "category": "gore",
+   "seconds": 0.28,
+   "loop": false,
+   "made_from": "reworked from knife_stab and bone_break with synthesized nail"
+  },
+  {
+   "file": "sfx/nail_flesh_02.wav",
+   "id": "nail_flesh",
+   "category": "gore",
+   "seconds": 0.36,
+   "loop": false,
+   "made_from": "reworked from knife_stab and bone_break with synthesized nail"
+  },
+  {
+   "file": "sfx/nail_flesh_03.wav",
+   "id": "nail_flesh",
+   "category": "gore",
+   "seconds": 0.24,
+   "loop": false,
+   "made_from": "reworked from knife_stab and bone_break with synthesized nail"
+  },
+  {
+   "file": "sfx/hammer_skull_01.wav",
+   "id": "hammer_skull",
+   "category": "gore",
+   "seconds": 0.43,
+   "loop": false,
+   "made_from": "reworked from skull_crack and blunt_hit"
+  },
+  {
+   "file": "sfx/hammer_skull_02.wav",
+   "id": "hammer_skull",
+   "category": "gore",
+   "seconds": 0.41,
+   "loop": false,
+   "made_from": "reworked from skull_crack and blunt_hit"
+  },
+  {
+   "file": "sfx/hammer_skull_03.wav",
+   "id": "hammer_skull",
+   "category": "gore",
+   "seconds": 0.55,
+   "loop": false,
+   "made_from": "reworked from skull_crack and blunt_hit"
+  },
+  {
+   "file": "sfx/hammer_skull_04.wav",
+   "id": "hammer_skull",
+   "category": "gore",
+   "seconds": 0.85,
+   "loop": false,
+   "made_from": "reworked from skull_crack and blunt_hit"
+  },
+  {
+   "file": "sfx/pencil_stab_01.wav",
+   "id": "pencil_stab",
+   "category": "gore",
+   "seconds": 0.23,
+   "loop": false,
+   "made_from": "reworked from knife_stab with synthesized wood snap"
+  },
+  {
+   "file": "sfx/pencil_stab_02.wav",
+   "id": "pencil_stab",
+   "category": "gore",
+   "seconds": 0.3,
+   "loop": false,
+   "made_from": "reworked from knife_stab with synthesized wood snap"
+  },
+  {
+   "file": "sfx/board_place_01.wav",
+   "id": "board_place",
+   "category": "tool",
+   "seconds": 0.34,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/board_place_02.wav",
+   "id": "board_place",
+   "category": "tool",
+   "seconds": 0.34,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/board_bang_01.wav",
+   "id": "board_bang",
+   "category": "world",
+   "seconds": 0.4,
+   "loop": false,
+   "made_from": "synthesized, a fist on a boarded door"
+  },
+  {
+   "file": "sfx/board_bang_02.wav",
+   "id": "board_bang",
+   "category": "world",
+   "seconds": 0.4,
+   "loop": false,
+   "made_from": "synthesized, a fist on a boarded door"
+  },
+  {
+   "file": "sfx/board_bang_03.wav",
+   "id": "board_bang",
+   "category": "world",
+   "seconds": 0.4,
+   "loop": false,
+   "made_from": "synthesized, a fist on a boarded door"
+  },
+  {
+   "file": "sfx/board_bang_04.wav",
+   "id": "board_bang",
+   "category": "world",
+   "seconds": 0.4,
+   "loop": false,
+   "made_from": "synthesized, a fist on a boarded door"
+  },
+  {
+   "file": "sfx/board_break_01.wav",
+   "id": "board_break",
+   "category": "world",
+   "seconds": 0.7,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/board_break_02.wav",
+   "id": "board_break",
+   "category": "world",
+   "seconds": 0.7,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/board_break_03.wav",
+   "id": "board_break",
+   "category": "world",
+   "seconds": 0.7,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/swing_whoosh_01.wav",
+   "id": "swing_whoosh",
+   "category": "weapon",
+   "seconds": 0.28,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/swing_whoosh_02.wav",
+   "id": "swing_whoosh",
+   "category": "weapon",
+   "seconds": 0.34,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/swing_whoosh_03.wav",
+   "id": "swing_whoosh",
+   "category": "weapon",
+   "seconds": 0.24,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/rock_hit_01.wav",
+   "id": "rock_hit",
+   "category": "weapon",
+   "seconds": 0.39,
+   "loop": false,
+   "made_from": "blunt_hit with synthesized stone"
+  },
+  {
+   "file": "sfx/rock_hit_02.wav",
+   "id": "rock_hit",
+   "category": "weapon",
+   "seconds": 0.39,
+   "loop": false,
+   "made_from": "blunt_hit with synthesized stone"
+  },
+  {
+   "file": "sfx/rock_hit_03.wav",
+   "id": "rock_hit",
+   "category": "weapon",
+   "seconds": 0.39,
+   "loop": false,
+   "made_from": "blunt_hit with synthesized stone"
   }
  ]
 }
