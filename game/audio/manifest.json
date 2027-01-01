@@ -1,0 +1,855 @@
+{
+ "sample_rate": 44100,
+ "source": "ElevenLabs (Starter plan)",
+ "sounds": [
+  {
+   "file": "sfx/backpack_unzip_01.wav",
+   "id": "backpack_unzip",
+   "category": "item",
+   "seconds": 1.2,
+   "loop": false
+  },
+  {
+   "file": "sfx/backpack_unzip_02.wav",
+   "id": "backpack_unzip",
+   "category": "item",
+   "seconds": 1.12,
+   "loop": false
+  },
+  {
+   "file": "sfx/backpack_zip_01.wav",
+   "id": "backpack_zip",
+   "category": "item",
+   "seconds": 0.98,
+   "loop": false
+  },
+  {
+   "file": "sfx/backpack_zip_02.wav",
+   "id": "backpack_zip",
+   "category": "item",
+   "seconds": 1.2,
+   "loop": false
+  },
+  {
+   "file": "sfx/blood_drip_01.wav",
+   "id": "blood_drip",
+   "category": "gore",
+   "seconds": 0.39,
+   "loop": false
+  },
+  {
+   "file": "sfx/blood_drip_02.wav",
+   "id": "blood_drip",
+   "category": "gore",
+   "seconds": 0.56,
+   "loop": false
+  },
+  {
+   "file": "sfx/blood_drip_03.wav",
+   "id": "blood_drip",
+   "category": "gore",
+   "seconds": 0.33,
+   "loop": false
+  },
+  {
+   "file": "sfx/bone_break_01.wav",
+   "id": "bone_break",
+   "category": "gore",
+   "seconds": 0.19,
+   "loop": false
+  },
+  {
+   "file": "sfx/bone_break_02.wav",
+   "id": "bone_break",
+   "category": "gore",
+   "seconds": 0.25,
+   "loop": false
+  },
+  {
+   "file": "sfx/bone_break_03.wav",
+   "id": "bone_break",
+   "category": "gore",
+   "seconds": 0.23,
+   "loop": false
+  },
+  {
+   "file": "sfx/bone_break_04.wav",
+   "id": "bone_break",
+   "category": "gore",
+   "seconds": 0.63,
+   "loop": false
+  },
+  {
+   "file": "sfx/clap_01.wav",
+   "id": "clap",
+   "category": "hands",
+   "seconds": 0.31,
+   "loop": false
+  },
+  {
+   "file": "sfx/clap_02.wav",
+   "id": "clap",
+   "category": "hands",
+   "seconds": 0.26,
+   "loop": false
+  },
+  {
+   "file": "sfx/clap_03.wav",
+   "id": "clap",
+   "category": "hands",
+   "seconds": 0.28,
+   "loop": false
+  },
+  {
+   "file": "sfx/clap_04.wav",
+   "id": "clap",
+   "category": "hands",
+   "seconds": 0.27,
+   "loop": false
+  },
+  {
+   "file": "sfx/eye_pop_01.wav",
+   "id": "eye_pop",
+   "category": "gore",
+   "seconds": 0.76,
+   "loop": false
+  },
+  {
+   "file": "sfx/eye_pop_02.wav",
+   "id": "eye_pop",
+   "category": "gore",
+   "seconds": 0.63,
+   "loop": false
+  },
+  {
+   "file": "sfx/finger_snap_01.wav",
+   "id": "finger_snap",
+   "category": "gore",
+   "seconds": 0.35,
+   "loop": false
+  },
+  {
+   "file": "sfx/finger_snap_02.wav",
+   "id": "finger_snap",
+   "category": "gore",
+   "seconds": 0.31,
+   "loop": false
+  },
+  {
+   "file": "sfx/flesh_tear_01.wav",
+   "id": "flesh_tear",
+   "category": "gore",
+   "seconds": 0.48,
+   "loop": false
+  },
+  {
+   "file": "sfx/flesh_tear_02.wav",
+   "id": "flesh_tear",
+   "category": "gore",
+   "seconds": 0.8,
+   "loop": false
+  },
+  {
+   "file": "sfx/flesh_tear_03.wav",
+   "id": "flesh_tear",
+   "category": "gore",
+   "seconds": 0.86,
+   "loop": false
+  },
+  {
+   "file": "sfx/flesh_tear_04.wav",
+   "id": "flesh_tear",
+   "category": "gore",
+   "seconds": 0.7,
+   "loop": false
+  },
+  {
+   "file": "sfx/gun_empty_01.wav",
+   "id": "gun_empty",
+   "category": "gun",
+   "seconds": 0.14,
+   "loop": false
+  },
+  {
+   "file": "sfx/gun_reload_01.wav",
+   "id": "gun_reload",
+   "category": "gun",
+   "seconds": 1.31,
+   "loop": false
+  },
+  {
+   "file": "sfx/gunshot_pistol_01.wav",
+   "id": "gunshot_pistol",
+   "category": "gun",
+   "seconds": 0.58,
+   "loop": false
+  },
+  {
+   "file": "sfx/gunshot_pistol_02.wav",
+   "id": "gunshot_pistol",
+   "category": "gun",
+   "seconds": 0.92,
+   "loop": false
+  },
+  {
+   "file": "sfx/gunshot_pistol_03.wav",
+   "id": "gunshot_pistol",
+   "category": "gun",
+   "seconds": 0.95,
+   "loop": false
+  },
+  {
+   "file": "sfx/gunshot_rifle_01.wav",
+   "id": "gunshot_rifle",
+   "category": "gun",
+   "seconds": 0.98,
+   "loop": false
+  },
+  {
+   "file": "sfx/gunshot_rifle_02.wav",
+   "id": "gunshot_rifle",
+   "category": "gun",
+   "seconds": 0.97,
+   "loop": false
+  },
+  {
+   "file": "sfx/gunshot_rifle_03.wav",
+   "id": "gunshot_rifle",
+   "category": "gun",
+   "seconds": 0.93,
+   "loop": false
+  },
+  {
+   "file": "sfx/head_rip_01.wav",
+   "id": "head_rip",
+   "category": "gore",
+   "seconds": 1.91,
+   "loop": false
+  },
+  {
+   "file": "sfx/head_rip_02.wav",
+   "id": "head_rip",
+   "category": "gore",
+   "seconds": 1.68,
+   "loop": false
+  },
+  {
+   "file": "sfx/heli_alarm_loop.ogg",
+   "id": "heli_alarm_loop",
+   "category": "helicopter",
+   "seconds": 4.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/heli_crash_01.wav",
+   "id": "heli_crash",
+   "category": "helicopter",
+   "seconds": 5.53,
+   "loop": false
+  },
+  {
+   "file": "sfx/heli_loop.ogg",
+   "id": "heli_loop",
+   "category": "helicopter",
+   "seconds": 8.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/heli_spin_01.wav",
+   "id": "heli_spin",
+   "category": "helicopter",
+   "seconds": 8.9,
+   "loop": false
+  },
+  {
+   "file": "sfx/high_five_01.wav",
+   "id": "high_five",
+   "category": "hands",
+   "seconds": 0.44,
+   "loop": false
+  },
+  {
+   "file": "sfx/high_five_02.wav",
+   "id": "high_five",
+   "category": "hands",
+   "seconds": 0.43,
+   "loop": false
+  },
+  {
+   "file": "sfx/item_grab_01.wav",
+   "id": "item_grab",
+   "category": "item",
+   "seconds": 0.3,
+   "loop": false
+  },
+  {
+   "file": "sfx/item_grab_02.wav",
+   "id": "item_grab",
+   "category": "item",
+   "seconds": 0.27,
+   "loop": false
+  },
+  {
+   "file": "sfx/item_stow_01.wav",
+   "id": "item_stow",
+   "category": "item",
+   "seconds": 0.75,
+   "loop": false
+  },
+  {
+   "file": "sfx/item_stow_02.wav",
+   "id": "item_stow",
+   "category": "item",
+   "seconds": 1.15,
+   "loop": false
+  },
+  {
+   "file": "sfx/item_stow_03.wav",
+   "id": "item_stow",
+   "category": "item",
+   "seconds": 0.65,
+   "loop": false
+  },
+  {
+   "file": "sfx/knife_slice_01.wav",
+   "id": "knife_slice",
+   "category": "gore",
+   "seconds": 0.14,
+   "loop": false
+  },
+  {
+   "file": "sfx/knife_slice_02.wav",
+   "id": "knife_slice",
+   "category": "gore",
+   "seconds": 0.15,
+   "loop": false
+  },
+  {
+   "file": "sfx/knife_slice_03.wav",
+   "id": "knife_slice",
+   "category": "gore",
+   "seconds": 0.16,
+   "loop": false
+  },
+  {
+   "file": "sfx/knife_slice_04.wav",
+   "id": "knife_slice",
+   "category": "gore",
+   "seconds": 0.16,
+   "loop": false
+  },
+  {
+   "file": "sfx/knife_stab_01.wav",
+   "id": "knife_stab",
+   "category": "gore",
+   "seconds": 0.34,
+   "loop": false
+  },
+  {
+   "file": "sfx/knife_stab_02.wav",
+   "id": "knife_stab",
+   "category": "gore",
+   "seconds": 0.45,
+   "loop": false
+  },
+  {
+   "file": "sfx/knife_stab_03.wav",
+   "id": "knife_stab",
+   "category": "gore",
+   "seconds": 0.3,
+   "loop": false
+  },
+  {
+   "file": "sfx/limb_drop_01.wav",
+   "id": "limb_drop",
+   "category": "gore",
+   "seconds": 0.35,
+   "loop": false
+  },
+  {
+   "file": "sfx/limb_drop_02.wav",
+   "id": "limb_drop",
+   "category": "gore",
+   "seconds": 0.36,
+   "loop": false
+  },
+  {
+   "file": "sfx/organ_squish_01.wav",
+   "id": "organ_squish",
+   "category": "gore",
+   "seconds": 0.61,
+   "loop": false
+  },
+  {
+   "file": "sfx/organ_squish_02.wav",
+   "id": "organ_squish",
+   "category": "gore",
+   "seconds": 0.35,
+   "loop": false
+  },
+  {
+   "file": "sfx/punch_01.wav",
+   "id": "punch",
+   "category": "hands",
+   "seconds": 0.33,
+   "loop": false
+  },
+  {
+   "file": "sfx/punch_02.wav",
+   "id": "punch",
+   "category": "hands",
+   "seconds": 0.38,
+   "loop": false
+  },
+  {
+   "file": "sfx/punch_03.wav",
+   "id": "punch",
+   "category": "hands",
+   "seconds": 0.29,
+   "loop": false
+  },
+  {
+   "file": "sfx/punch_04.wav",
+   "id": "punch",
+   "category": "hands",
+   "seconds": 0.35,
+   "loop": false
+  },
+  {
+   "file": "sfx/punch_05.wav",
+   "id": "punch",
+   "category": "hands",
+   "seconds": 0.34,
+   "loop": false
+  },
+  {
+   "file": "sfx/rib_pull_01.wav",
+   "id": "rib_pull",
+   "category": "gore",
+   "seconds": 1.36,
+   "loop": false
+  },
+  {
+   "file": "sfx/rib_pull_02.wav",
+   "id": "rib_pull",
+   "category": "gore",
+   "seconds": 1.74,
+   "loop": false
+  },
+  {
+   "file": "sfx/room_ambience_loop.ogg",
+   "id": "room_ambience_loop",
+   "category": "ambience",
+   "seconds": 20.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/skull_crack_01.wav",
+   "id": "skull_crack",
+   "category": "gore",
+   "seconds": 0.4,
+   "loop": false
+  },
+  {
+   "file": "sfx/skull_crack_02.wav",
+   "id": "skull_crack",
+   "category": "gore",
+   "seconds": 0.38,
+   "loop": false
+  },
+  {
+   "file": "sfx/skull_crack_03.wav",
+   "id": "skull_crack",
+   "category": "gore",
+   "seconds": 0.52,
+   "loop": false
+  },
+  {
+   "file": "sfx/skull_crack_04.wav",
+   "id": "skull_crack",
+   "category": "gore",
+   "seconds": 0.8,
+   "loop": false
+  },
+  {
+   "file": "sfx/skull_crack_05.wav",
+   "id": "skull_crack",
+   "category": "gore",
+   "seconds": 0.38,
+   "loop": false
+  },
+  {
+   "file": "sfx/slap_01.wav",
+   "id": "slap",
+   "category": "hands",
+   "seconds": 0.27,
+   "loop": false
+  },
+  {
+   "file": "sfx/slap_02.wav",
+   "id": "slap",
+   "category": "hands",
+   "seconds": 0.32,
+   "loop": false
+  },
+  {
+   "file": "sfx/slap_03.wav",
+   "id": "slap",
+   "category": "hands",
+   "seconds": 0.27,
+   "loop": false
+  },
+  {
+   "file": "voice/B01.wav",
+   "id": "B01",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 5.14,
+   "loop": false
+  },
+  {
+   "file": "voice/B02.wav",
+   "id": "B02",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 1.74,
+   "loop": false
+  },
+  {
+   "file": "voice/B02_alt.wav",
+   "id": "B02",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 1.69,
+   "loop": false
+  },
+  {
+   "file": "voice/B03.wav",
+   "id": "B03",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 4.13,
+   "loop": false
+  },
+  {
+   "file": "voice/C02.wav",
+   "id": "C02",
+   "category": "voice",
+   "speaker": "Deck (turned)",
+   "seconds": 2.6,
+   "loop": false
+  },
+  {
+   "file": "voice/C03.wav",
+   "id": "C03",
+   "category": "voice",
+   "speaker": "Deck (turned)",
+   "seconds": 2.82,
+   "loop": false
+  },
+  {
+   "file": "voice/C03_alt.wav",
+   "id": "C03",
+   "category": "voice",
+   "speaker": "Deck (turned)",
+   "seconds": 3.79,
+   "loop": false
+  },
+  {
+   "file": "voice/C04.wav",
+   "id": "C04",
+   "category": "voice",
+   "speaker": "Deck (turned)",
+   "seconds": 2.92,
+   "loop": false
+  },
+  {
+   "file": "voice/F06.wav",
+   "id": "F06",
+   "category": "voice",
+   "speaker": "Hollis",
+   "seconds": 4.25,
+   "loop": false
+  },
+  {
+   "file": "voice/F10.wav",
+   "id": "F10",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 3.96,
+   "loop": false
+  },
+  {
+   "file": "voice/F11.wav",
+   "id": "F11",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 3.91,
+   "loop": false
+  },
+  {
+   "file": "voice/F12.wav",
+   "id": "F12",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 5.22,
+   "loop": false
+  },
+  {
+   "file": "voice/F12_alt.wav",
+   "id": "F12",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 5.04,
+   "loop": false
+  },
+  {
+   "file": "voice/F14.wav",
+   "id": "F14",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 3.49,
+   "loop": false
+  },
+  {
+   "file": "voice/F14_alt.wav",
+   "id": "F14",
+   "category": "voice",
+   "speaker": "Deck",
+   "seconds": 3.73,
+   "loop": false
+  },
+  {
+   "file": "voice/R06.wav",
+   "id": "R06",
+   "category": "voice",
+   "speaker": "Marsh",
+   "seconds": 5.2,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_attack_01.wav",
+   "id": "zombie_attack",
+   "category": "zombie",
+   "seconds": 1.33,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_attack_02.wav",
+   "id": "zombie_attack",
+   "category": "zombie",
+   "seconds": 1.48,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_attack_03.wav",
+   "id": "zombie_attack",
+   "category": "zombie",
+   "seconds": 1.48,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_attack_04.wav",
+   "id": "zombie_attack",
+   "category": "zombie",
+   "seconds": 1.48,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_cat_hiss_01.wav",
+   "id": "zombie_cat_hiss",
+   "category": "animal",
+   "seconds": 1.14,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_cat_hiss_02.wav",
+   "id": "zombie_cat_hiss",
+   "category": "animal",
+   "seconds": 1.02,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_death_01.wav",
+   "id": "zombie_death",
+   "category": "zombie",
+   "seconds": 2.33,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_death_02.wav",
+   "id": "zombie_death",
+   "category": "zombie",
+   "seconds": 2.48,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_death_03.wav",
+   "id": "zombie_death",
+   "category": "zombie",
+   "seconds": 2.29,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_bark_01.wav",
+   "id": "zombie_dog_bark",
+   "category": "animal",
+   "seconds": 0.32,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_bark_02.wav",
+   "id": "zombie_dog_bark",
+   "category": "animal",
+   "seconds": 0.72,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_bark_03.wav",
+   "id": "zombie_dog_bark",
+   "category": "animal",
+   "seconds": 0.29,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_eat_01.wav",
+   "id": "zombie_dog_eat",
+   "category": "animal",
+   "seconds": 3.0,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_growl_01.wav",
+   "id": "zombie_dog_growl",
+   "category": "animal",
+   "seconds": 1.98,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_growl_02.wav",
+   "id": "zombie_dog_growl",
+   "category": "animal",
+   "seconds": 2.27,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_happy_01.wav",
+   "id": "zombie_dog_happy",
+   "category": "animal",
+   "seconds": 1.91,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_happy_02.wav",
+   "id": "zombie_dog_happy",
+   "category": "animal",
+   "seconds": 1.89,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_hurt_01.wav",
+   "id": "zombie_dog_hurt",
+   "category": "animal",
+   "seconds": 0.37,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_dog_hurt_02.wav",
+   "id": "zombie_dog_hurt",
+   "category": "animal",
+   "seconds": 0.49,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_footstep_01.wav",
+   "id": "zombie_footstep",
+   "category": "zombie",
+   "seconds": 0.65,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_footstep_02.wav",
+   "id": "zombie_footstep",
+   "category": "zombie",
+   "seconds": 0.45,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_footstep_03.wav",
+   "id": "zombie_footstep",
+   "category": "zombie",
+   "seconds": 1.07,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_footstep_04.wav",
+   "id": "zombie_footstep",
+   "category": "zombie",
+   "seconds": 0.8,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_hurt_01.wav",
+   "id": "zombie_hurt",
+   "category": "zombie",
+   "seconds": 0.78,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_hurt_02.wav",
+   "id": "zombie_hurt",
+   "category": "zombie",
+   "seconds": 0.6,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_hurt_03.wav",
+   "id": "zombie_hurt",
+   "category": "zombie",
+   "seconds": 0.75,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_idle_01.wav",
+   "id": "zombie_idle",
+   "category": "zombie",
+   "seconds": 2.94,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_idle_02.wav",
+   "id": "zombie_idle",
+   "category": "zombie",
+   "seconds": 2.78,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_idle_03.wav",
+   "id": "zombie_idle",
+   "category": "zombie",
+   "seconds": 2.83,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_idle_04.wav",
+   "id": "zombie_idle",
+   "category": "zombie",
+   "seconds": 2.8,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_rat_squeal_01.wav",
+   "id": "zombie_rat_squeal",
+   "category": "animal",
+   "seconds": 0.68,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_rat_squeal_02.wav",
+   "id": "zombie_rat_squeal",
+   "category": "animal",
+   "seconds": 0.88,
+   "loop": false
+  }
+ ]
+}
