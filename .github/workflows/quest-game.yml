@@ -43,7 +43,7 @@ jobs:
       - name: Play every other part at once
         run: |
           cd game
-          for s in survivor/tests wasteland/tests/tests opening/tests/play shaders/gore/gore_test; do
+          for s in survivor/tests wasteland/tests/tests opening/tests/play creatures/tests/creature_tests weapons/tests/weapon_tests shaders/gore/gore_test; do
             log="../${s//\//_}.log"
             (
               if timeout 600 godot --headless --xr-mode off --fixed-fps 72 "res://$s.tscn" > "$log" 2>&1 \

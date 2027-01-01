@@ -11,6 +11,7 @@ config/icon="res://icon.svg"
 [audio]
 
 general/3d_panning_strength=1.0
+driver/enable_input=true
 
 [autoload]
 

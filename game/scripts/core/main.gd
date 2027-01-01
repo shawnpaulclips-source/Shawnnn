@@ -20,6 +20,8 @@ func _ready() -> void:
 	var xr := XRServer.find_interface("OpenXR")
 	if not scripted and xr and xr.is_initialized():
 		get_viewport().use_xr = true
+		# Some of the dead listen to your real voice.
+		OS.request_permission("RECORD_AUDIO")
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		xr.session_begun.connect(func() -> void: xr.display_refresh_rate = 72.0)
 		xr.pose_recentered.connect(func() -> void: XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true))
