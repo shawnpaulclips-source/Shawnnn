@@ -27,6 +27,9 @@ func setup(file: String, name_shown: String, fits: StringName, takes: StringName
 	_label.rotation.y = PI / 2
 	add_child(_label)
 	add_to_group("magazines")
+	# Top of the magazine points out of the thumb side, either way round.
+	var up := Basis(Vector3.RIGHT, -PI / 2)
+	add_grip(&"palm", Vector3.ZERO, Vector3(0, -size.y * 0.25, 0), [up, up * Basis(Vector3.UP, PI)], 0.018)
 	refresh()
 
 

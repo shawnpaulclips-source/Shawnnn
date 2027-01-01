@@ -56,6 +56,11 @@ func grab(_hand: Object, _at: Vector3) -> bool:
 	return false
 
 
+## The same, for hooks and nails, which hold the limb and never pull pieces out.
+func hold_part(hand: Object, at: Vector3) -> bool:
+	return grab(hand, at)
+
+
 func release(_hand: Object) -> void:
 	pass
 

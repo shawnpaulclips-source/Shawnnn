@@ -48,6 +48,8 @@ func setup(of: StringName, boxed: bool) -> void:
 		count = 15 if of == &"nail" else 1
 		build(FILES[of], NAMES[of] + (" strip" if of == &"nail" else " round"), 0.05 if of == &"nail" else 0.02)
 	add_to_group("ammo")
+	grip_kind = &"palm" if boxed else &"pinch"
+	grip_radius = 0.035 if boxed else 0.006
 
 
 ## Takes up to `want` rounds out. Empty rounds disappear, empty boxes stay as litter.
@@ -70,12 +72,16 @@ func _show() -> void:
 		parts[&"Rounds"].visible = count > 0
 
 
+func _loose() -> Weapon:
+	return Ammo.one(kind)
+
+
 ## Trigger on a held box: one round into the other hand, if it is empty.
 func use() -> void:
 	var o := other_hand()
 	if not is_box or count <= 0 or o == null or o.item or o.gripping:
 		return
-	var r := Ammo.one(kind)
+	var r := _loose()
 	world().add_child(r)
 	r.global_position = o.global_position
 	count -= 1

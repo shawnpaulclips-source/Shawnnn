@@ -285,3 +285,50 @@ def flashlight():
                   box((0, .030, .0165), (.009, .014, .005), "rubber", .0015)])
     part("Lens", [rod((0, .077, 0), (0, .0795, 0), .0195, "lens", n=20)])
     mark("Lamp", (0, .088, 0))
+
+
+def nail():
+    part("Body", [lathe((0, -.0475, 0), (0, 1, 0), [(0, .0046), (.0006, .0052), (.0020, .0050), (.0026, .0020), (.083, .0020),
+                                                    (.0945, .0002)], "steel", 10)])
+    mark("EdgeA", (0, -.02, 0)); mark("EdgeB", (0, .047, 0)); mark("Head", (0, -.0475, 0))
+
+
+def pencil():
+    part("Body", [rod((0, -.085, 0), (0, .062, 0), .0037, "yellowpaint", n=6), rod((0, .062, 0), (0, .078, 0), .0035, "ash", .0011, 8),
+                  rod((0, .077, 0), (0, .083, 0), .0011, "black", .0002, 6), rod((0, -.094, 0), (0, -.084, 0), .0040, "brass", n=10),
+                  rod((0, -.103, 0), (0, -.093, 0), .0036, "redshell", n=10)])
+    mark("EdgeA", (0, 0, 0)); mark("EdgeB", (0, .083, 0)); mark("Head", (0, -.103, 0))
+
+
+def kitchen_knife():
+    part("Body", [
+        loft([(-.066, -.006, .018, .030), (-.052, -.004, .020, .030), (-.01, .0, .017, .024), (.030, .0, .018, .025), (.052, .0, .017, .024)],
+             "black", 14, 2.8),
+        box((0, .056, -.001), (.014, .012, .026), "steel", .002),
+        blade([(.060, .012, -.022, .0026), (.12, .012, -.024, .0024), (.18, .010, -.021, .0021), (.235, .003, -.013, .0015),
+               (.258, -.0045, -.0060, .0005)], "steel"),
+    ] + [rod((-.0095, y, 0), (.0095, y, 0), .0032, "steel", n=10) for y in (-.036, -.004, .028)])
+    mark("EdgeA", (0, .066, -.018)); mark("EdgeB", (0, .258, -.0052))
+
+
+def rock():
+    import random
+    from mathutils import noise
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
+    o = bpy.context.object
+    for v in o.data.vertices:
+        d = v.co.normalized()
+        r = 1 + .30 * noise.noise(d * 1.1 + Vector((3.1, 1.7, 0))) + .10 * noise.noise(d * 3.3)
+        # A few flat faces, as if it had split.
+        for n, cut in ((Vector((.3, .2, .93)), .80), (Vector((-.8, .5, .1)), .84), (Vector((.5, -.8, -.2)), .86)):
+            n = n.normalized()
+            r = min(r, cut / max(d.dot(n), 1e-3)) if d.dot(n) > 0 else r
+        v.co = Vector((d.x * .042, d.y * .060, d.z * .046)) * r
+    o.data.materials.append(material("stone"))
+    part("Body", [o])
+    mark("Strike", (0, .0, 0))
+
+
+def board():
+    part("Body", [box((0, 0, 0), (.145, 1.10, .024), "ash", .0025)])
+    mark("Grip2", (0, .30, 0))

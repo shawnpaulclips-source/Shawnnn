@@ -6,6 +6,9 @@ extends Item
 ## Marks are empty nodes in the .glb, here in item space: Grip, Grip2, Strike,
 ## EdgeA, EdgeB, Muzzle and so on. The item's origin is the middle of its box.
 
+## The player pulled it out of an enemy's hand. `from` is the node that held it.
+signal taken_from(from: Node3D)
+
 const DIR := "res://models/weapons/%s.glb"
 ## Small things go to the left hip, long ones hang on the chest.
 const SLOTS: Array[StringName] = [&"hip", &"chest"]
@@ -23,6 +26,18 @@ var support: Hand
 var support_mark := Vector3.ZERO
 ## Turn of the item in the fist before the grip point is lined up.
 var turn := Basis.IDENTITY
+## Ways to hold it, each {kind, a, b, turns, radius}: anywhere on the line a to b,
+## at any of the turns. A closing hand gets whichever is nearest.
+var grips: Array[Dictionary] = []
+## The hold in use: handle, pistol, fore, pinch or palm. For posing fingers.
+var grip_kind: StringName = &"handle"
+var grip_radius := 0.016
+var support_kind: StringName = &"fore"
+var held_point := Vector3.ZERO
+## For enemies who pick it up: harm per hit, reach past the fist, and if it bleeds.
+var npc_damage := 14.0
+var npc_reach := 0.3
+var npc_cuts := false
 ## How loud a hit is, in metres.
 var hit_noise := 4.0
 var heaviness := 1.0
@@ -32,6 +47,8 @@ var _before := Transform3D.IDENTITY
 var _have_before := false
 var _other_closed := false
 var _knock := 0.0
+var _hostile := 0.0
+var _fists: Dictionary[Hand, bool] = {}
 
 
 func build(file: String, name_shown: String, kilos: float, slot_kind: StringName = &"") -> void:
@@ -66,8 +83,42 @@ func build(file: String, name_shown: String, kilos: float, slot_kind: StringName
 
 
 func set_hold() -> void:
-	hold = Transform3D(turn, -(turn * mark(&"Grip")))
+	held_point = mark(&"Grip")
+	hold = Transform3D(turn, -(turn * held_point))
 	_grip = hold
+
+
+func add_grip(kind: StringName, a: Vector3, b: Vector3, turns: Array[Basis], radius: float) -> void:
+	grips.append({"kind": kind, "a": a, "b": b, "turns": turns, "radius": radius})
+
+
+## Quarter or half turns about the length of the item, from a starting turn.
+static func rolls(from: Basis, n: int) -> Array[Basis]:
+	var out: Array[Basis] = []
+	for i in n:
+		out.append(from * Basis(Vector3.BACK, TAU * i / n))
+	return out
+
+
+## Settles the item into the hand the way it was reached for.
+func _choose_grip(hand: Node3D) -> void:
+	if grips.is_empty():
+		set_hold()
+		return
+	var local := global_transform.affine_inverse() * hand.global_position
+	var least := INF
+	for g in grips:
+		var p := Geometry3D.get_closest_point_to_segment(local, g.a, g.b)
+		for t: Basis in g.turns:
+			var palm := (global_basis.orthonormalized() * t.inverse()).get_rotation_quaternion()
+			var cost := p.distance_to(local) * 9.0 + palm.angle_to(hand.global_basis.get_rotation_quaternion())
+			if cost < least:
+				least = cost
+				held_point = p
+				turn = t
+				grip_kind = g.kind
+				grip_radius = g.radius
+	hold = Transform3D(turn, -(turn * held_point))
 
 
 func mark(id: StringName) -> Vector3:
@@ -118,6 +169,7 @@ func grabbed(hand: Node3D) -> void:
 			collision_layer = 2
 			collision_mask = 3
 			reparent(world())
+	_choose_grip(hand)
 	super.grabbed(hand)
 	support = null
 	_have_before = false
@@ -126,6 +178,12 @@ func grabbed(hand: Node3D) -> void:
 
 
 func released(velocity: Vector3, spin: Vector3) -> void:
+	if support and support.item == null and support.is_fist():
+		# The second hand still has it.
+		var keeper := support
+		support = null
+		keeper.take(self)
+		return
 	support = null
 	_have_before = false
 	super.released(velocity, spin)
@@ -194,7 +252,14 @@ func _physics_process(dt: float) -> void:
 	if is_hung():
 		_follow_slot()
 		return
+	if held_by and not held_by is Hand:
+		_watch_for_thief()
+		return
+	if held_by and not is_instance_valid(held_by):
+		held_by = null
 	_knock = maxf(0.0, _knock - dt)
+	if _hostile > 0.0:
+		_fly_at_player(dt)
 	_update_support()
 
 
@@ -220,10 +285,85 @@ func _update_support() -> void:
 	_other_closed = closed
 
 
+# --- In an enemy's hand --------------------------------------------------------
+
+## Puts it in someone else's fist. `fist` uses the same axes as a player's hand.
+func carry_by(fist: Node3D) -> void:
+	if held_by is Hand:
+		held_by.item = null
+	support = null
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
+	held_by = fist
+	if not grips.is_empty():
+		turn = grips[0].turns[0]
+		grip_kind = grips[0].kind
+		grip_radius = grips[0].radius
+	set_hold()
+	npc_reach = maxf(0.1, size[size.max_axis_index()] * 0.5 + held_point.length())
+	process_physics_priority = 10
+
+
+func drop_from() -> void:
+	if held_by and not held_by is Hand:
+		held_by = null
+		freeze = false
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+
+
+## Throws it in an arc that reaches `target`, from wherever it is held.
+func throw_at(target: Vector3, speed: float) -> void:
+	drop_from()
+	if get_parent() != world():
+		reparent(world())
+	var to := target - global_position
+	var t := maxf(0.1, to.length() / maxf(speed, 1.0))
+	linear_velocity = to / t + Vector3.UP * 4.9 * t
+	angular_velocity = Vector3(randfn(0, 6), randfn(0, 6), randfn(0, 6))
+	_hostile = 2.5
+
+
+func _watch_for_thief() -> void:
+	if not is_instance_valid(held_by):
+		held_by = null
+		freeze = false
+		return
+	follow()
+	if not is_instance_valid(Game.player):
+		return
+	for h in Game.player.hands:
+		var closed := h.is_fist()
+		if closed and not _fists.get(h, true) and h.item == null and gap(h.global_position) < 0.09:
+			if h.gripping:
+				h.gripping.release(h)
+			var from := held_by
+			held_by = null
+			h.take(self)
+			taken_from.emit(from)
+			_fists.clear()
+			return
+		_fists[h] = closed
+
+
+func _fly_at_player(dt: float) -> void:
+	_hostile -= dt
+	var p := Game.player
+	if not is_instance_valid(p) or linear_velocity.length() < 2.5:
+		return
+	var head := p.camera.global_position
+	var near := Geometry3D.get_closest_point_to_segment(global_position, head, Vector3(head.x, p.global_position.y + 0.3, head.z))
+	if near.distance_to(global_position) < 0.24:
+		_hostile = 0.0
+		p.hurt(npc_damage * 0.7, global_position)
+		linear_velocity *= -0.2
+
+
 # --- Hitting ------------------------------------------------------------------
 
 ## Replaces the ordinary handling in Hand. Subclasses say what hits.
 func strike(_hand: Hand, dt: float) -> bool:
+	# It is still sliding into the hand on the first step, so nothing counts yet.
 	var was := _before if _have_before else global_transform
 	_before = global_transform
 	if _have_before and dt > 0.0:

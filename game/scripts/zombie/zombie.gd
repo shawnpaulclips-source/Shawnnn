@@ -816,6 +816,12 @@ func grab(hand: Object, at: Vector3) -> bool:
 	if _grab_bit(hand, at) or _grab_hole(hand, at):
 		wake()
 		return true
+	return hold_part(hand, at)
+
+
+## Takes hold of a whole part, never an organ or the edge of a wound. Hooks,
+## nails and pitchforks use this.
+func hold_part(hand: Object, at: Vector3) -> bool:
 	var best: StringName = &""
 	var best_gap := 0.075
 	var t := 0.0
