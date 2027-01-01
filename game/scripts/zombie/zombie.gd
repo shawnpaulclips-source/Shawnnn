@@ -21,6 +21,8 @@ var grips: Dictionary[Object, Dictionary] = {}
 ## Parts that came off, newest last.
 var debris: Array[LimbItem] = []
 
+## Another body to wear, such as res://models/people/deck.glb.
+@export var body_glb := ""
 ## Spawned lying still. It opens its eyes when you are close and looking away.
 var playing_dead := false
 ## Names of small pieces that are gone, and fingers that are broken.
@@ -48,7 +50,7 @@ var _steps := 0
 
 func _ready() -> void:
 	super._ready()
-	model = ZombieModel.create(self)
+	model = ZombieModel.create(self, body_glb)
 	sim.setup(model.rest, global_transform)
 	_heading = global_rotation.y
 	_turns = sim.orientations()
@@ -211,7 +213,7 @@ func can_call() -> bool:
 
 ## How well a hand holds on, 0..1, by the fingers it has left.
 func grip_of(side: String) -> float:
-	if not wounds.arm_works(side):
+	if not wounds.arm_works(side) or sim.is_tied():
 		return 0.0
 	var gone := 0
 	for f in ZombieModel.FINGERS:
@@ -597,7 +599,7 @@ func _show_inside(skin: MeshInstance3D) -> void:
 		if region == "Head":
 			n.visible = n.visible or title.contains("Brain") or title.contains("Skull")
 		elif region == "Torso":
-			n.visible = n.visible or title.begins_with("Rib_") or title.contains("Heart") or title.contains("Lung")
+			n.visible = n.visible or title.begins_with("Rib_") or (title.begins_with("Organ_") and title != "Organ_Brain")
 		else:
 			n.visible = n.visible or title == "Bone_" + region
 

@@ -44,10 +44,14 @@ static func noise() -> NoiseTexture2D:
 	return _noise
 
 
-static func create(parent: Node3D) -> ZombieModel:
+## `path` picks another body with the same bone and part names. Empty or missing
+## falls back to the normal zombie, and that to the stand-in.
+static func create(parent: Node3D, path := "") -> ZombieModel:
 	var m := ZombieModel.new()
-	if ResourceLoader.exists(GLB):
-		m._from_scene(load(GLB).instantiate(), parent)
+	if path == "" or not ResourceLoader.exists(path):
+		path = GLB
+	if ResourceLoader.exists(path):
+		m._from_scene(load(path).instantiate(), parent)
 	else:
 		m.is_standin = true
 		StandinBody.build(m, parent)
@@ -117,7 +121,7 @@ func _prepare() -> void:
 static func _bit_kind(title: String) -> StringName:
 	if title.begins_with("Organ_Eye"):
 		return &"eye"
-	if title in ["Organ_Heart", "Organ_LungL", "Organ_LungR"]:
+	if title.begins_with("Organ_") and title != "Organ_Brain":
 		return &"organ"
 	if title.begins_with("Rib_"):
 		return &"rib"
