@@ -20,6 +20,7 @@ var health := 60.0
 var armour := 1.0
 var turn_speed := 5.0
 var grain := 2.0
+var corrosion := 0.25
 var hurt_sound := &"zombie_dog_hurt"
 
 ## Pose wishes, each eased toward: see _ready for the full list.
@@ -95,13 +96,9 @@ func _load() -> void:
 			continue
 		var old := n.get_active_material(0) as BaseMaterial3D
 		n.mesh = ZombieModel.with_rest_positions(n.mesh)
-		var mat := ShaderMaterial.new()
-		mat.shader = load("res://shaders/flesh_intact.gdshader")
-		mat.set_shader_parameter("noise_tex", ZombieModel.noise())
-		mat.set_shader_parameter("has_albedo", true)
-		mat.set_shader_parameter("albedo_tex", old.albedo_texture if old else null)
-		mat.set_shader_parameter("grain_scale", grain)
-		n.material_override = mat
+		n.material_override = GoreLook.make(&"body_intact", {"has_albedo": old != null,
+			"albedo_tex": old.albedo_texture if old else null, "grain_scale": grain, "corrosion": corrosion,
+			"noise_tex": ZombieModel.noise()})
 		skins[StringName(title.trim_prefix("Part_"))] = n
 
 
@@ -662,7 +659,7 @@ func _mark(bone: StringName, a: Vector3, b: Vector3, radius: float, depth: float
 	var skin := skins[part_of(bone)]
 	if not _marks.has(skin):
 		_marks[skin] = {"a": [], "b": [], "next": 0, "dirty": false}
-		(skin.material_override as ShaderMaterial).shader = load("res://shaders/flesh.gdshader")
+		(skin.material_override as ShaderMaterial).shader = GoreLook.shader(&"body")
 	var m := _marks[skin]
 	var slot: int = m.next % MAX_WOUNDS
 	m.next += 1
