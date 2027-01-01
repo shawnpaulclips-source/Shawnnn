@@ -582,6 +582,10 @@ func _story() -> void:
 
 
 func _ask_high_five() -> void:
+	# Close enough to slap, wherever you wandered to.
+	var gap := (deck.global_position - player.global_position) * Vector3(1, 0, 1)
+	if gap.length() > 0.85:
+		await walk_to(deck, [player.global_position + gap.normalized() * 0.85])
 	talk.start("B02")
 	var palm := func() -> void:
 		var to := (player.camera.global_position - deck.global_position) * Vector3(1, 0, 1)

@@ -27,6 +27,7 @@ var speed := 0.0
 ## Comfort keeps the spin slow and the horizon level. Set Game.flags[&"comfort"] = false for the full ride.
 var comfort := true
 var holding_deck := false
+var _since_held := 9.0
 
 var _rotor: Node3D
 var _alarm: OmniLight3D
@@ -422,6 +423,10 @@ func _pilot_dies() -> void:
 	await _hit_ground()
 
 
+func stage_over() -> bool:
+	return player._black > 0.9
+
+
 func _looking_at_pilot() -> bool:
 	var to := hollis.head_position() - player.camera.global_position
 	return -player.camera.global_basis.z.dot(to.normalized()) > 0.88
@@ -562,8 +567,10 @@ func _offer_hand() -> void:
 	var at := deck.global_position + to * 0.62 + Vector3(0, eye.y - 0.42, 0)
 	deck.reach(1, at, to.normalized() + Vector3(0, 0.15, 0), Vector3(-1, 0.3, 0))
 	deck.curl(1, 0.8 if holding_deck else 0.15)
-	holding_deck = false
+	_since_held += 1.0 / 72.0
+	holding_deck = _since_held < 0.5
 	for h in player.hands:
 		if h.is_fist() and h.item == null and h.global_position.distance_to(deck.joint(&"RightHand")) < 0.24:
 			holding_deck = true
+			_since_held = 0.0
 			h.buzz(0.5 + 0.3 * sin(_time * 30.0), 0.04)
