@@ -1,0 +1,174 @@
+class_name ZombieModel
+extends RefCounted
+## Turns either the real model (res://models/zombie/zombie.glb) or a built-in
+## stand-in into one skeleton plus named pieces, and prepares both for wounds.
+## Names: Part_<Bone>, Cap_<Bone>, CapEnd_<Bone>, Flesh_<Bone>, Organ_*, Rib_*, Bone_*.
+
+const GLB := "res://models/zombie/zombie.glb"
+
+var skeleton: Skeleton3D
+var rest: Dictionary[StringName, Vector3] = {}
+var eye_centre := Vector3.ZERO
+var brain_centre := Vector3.ZERO
+## bone -> skin mesh covering it
+var skins: Dictionary[StringName, MeshInstance3D] = {}
+## skin mesh -> meat layer under it
+var meat: Dictionary[MeshInstance3D, MeshInstance3D] = {}
+var caps: Dictionary[StringName, MeshInstance3D] = {}
+var cap_ends: Dictionary[StringName, MeshInstance3D] = {}
+## Meshes only shown once their region is opened.
+var inside: Array[MeshInstance3D] = []
+var eyes: Array[MeshInstance3D] = []
+var is_standin := false
+
+static var _noise: NoiseTexture2D
+static var _shader: Shader
+
+
+static func noise() -> NoiseTexture2D:
+	if _noise == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.frequency = 0.012
+		n.fractal_octaves = 4
+		_noise = NoiseTexture2D.new()
+		_noise.width = 256
+		_noise.height = 256
+		_noise.seamless = true
+		_noise.generate_mipmaps = true
+		_noise.noise = n
+	return _noise
+
+
+static func create(parent: Node3D) -> ZombieModel:
+	var m := ZombieModel.new()
+	if ResourceLoader.exists(GLB):
+		m._from_scene(load(GLB).instantiate(), parent)
+	else:
+		m.is_standin = true
+		StandinBody.build(m, parent)
+	m._prepare()
+	return m
+
+
+func _from_scene(root: Node3D, parent: Node3D) -> void:
+	parent.add_child(root)
+	skeleton = root.find_children("*", "Skeleton3D", true, false)[0]
+	for a in root.find_children("*", "AnimationPlayer", true, false):
+		a.queue_free()
+	for joint in BodyPlan.STANDIN_REST:
+		var b := skeleton.find_bone(joint)
+		if b >= 0:
+			rest[joint] = skeleton.get_bone_global_rest(b).origin
+	var scale_to := rest[&"Head"].y / BodyPlan.STANDIN_REST[&"Head"].y
+	if not rest.has(&"HeadTop"):
+		rest[&"HeadTop"] = rest[&"Head"] + Vector3(0, 0.22 * scale_to, 0.01)
+	for side in ["Left", "Right"]:
+		var hand := StringName(side + "Hand")
+		var out := (rest[hand] - rest[StringName(side + "LowerArm")]).normalized()
+		rest[StringName(side + "HandEnd")] = rest[hand] + out * 0.09
+		var toes := StringName(side + "Toes")
+		if not rest.has(toes):
+			rest[toes] = rest[StringName(side + "Foot")] + Vector3(0, -0.06, 0.15)
+
+
+func _prepare() -> void:
+	if _shader == null:
+		_shader = load("res://shaders/flesh.gdshader")
+	brain_centre = rest[&"Head"].lerp(rest[&"HeadTop"], 0.62)
+	eye_centre = rest[&"Head"].lerp(rest[&"HeadTop"], 0.5) + Vector3(0, 0, 0.085)
+	for n: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		var title := String(n.name)
+		if title.begins_with("Part_"):
+			_prepare_skin(n, title.trim_prefix("Part_"))
+		elif title.begins_with("CapEnd_"):
+			cap_ends[StringName(title.trim_prefix("CapEnd_"))] = n
+			n.visible = false
+		elif title.begins_with("Cap_"):
+			caps[StringName(title.trim_prefix("Cap_"))] = n
+			n.visible = false
+		elif title.begins_with("Organ_Eye") or title.begins_with("Eye"):
+			eyes.append(n)
+		elif title.begins_with("Organ_") or title.begins_with("Rib_") or title.begins_with("Bone_"):
+			inside.append(n)
+			n.visible = false
+	# Every joint maps to a skin, falling back to its nearest covered ancestor.
+	for joint in rest:
+		var at: StringName = joint
+		while not skins.has(at) and BodyPlan.PARENT.has(at):
+			at = BodyPlan.PARENT[at]
+		if skins.has(at):
+			skins[joint] = skins[at]
+		elif skins.has(&"Torso"):
+			skins[joint] = skins[&"Torso"]
+	skins.erase(&"Torso")
+
+
+func _prepare_skin(n: MeshInstance3D, bone: String) -> void:
+	var tex: Texture2D = null
+	var old := n.get_active_material(0)
+	if old is BaseMaterial3D:
+		tex = old.albedo_texture
+	n.mesh = with_rest_positions(n.mesh)
+	n.material_override = _material(false, tex)
+	skins[StringName(bone)] = n
+	var under: MeshInstance3D = skeleton.find_child("Flesh_" + bone, true, false)
+	if under == null:
+		under = MeshInstance3D.new()
+		under.name = "Flesh_" + bone
+		under.mesh = n.mesh
+		under.skin = n.skin
+		n.get_parent().add_child(under)
+		under.skeleton = n.skeleton
+		under.transform = n.transform
+		under.material_override = _material(true, null)
+		under.material_override.set_shader_parameter("shrink", 0.009)
+	else:
+		under.mesh = with_rest_positions(under.mesh)
+		under.material_override = _material(true, null)
+	under.visible = false
+	meat[n] = under
+
+
+func _material(is_meat: bool, tex: Texture2D) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = _shader
+	mat.set_shader_parameter("noise_tex", noise())
+	mat.set_shader_parameter("is_meat", is_meat)
+	mat.set_shader_parameter("has_albedo", tex != null)
+	if tex:
+		mat.set_shader_parameter("albedo_tex", tex)
+	return mat
+
+
+## Copies vertex rest positions into CUSTOM0, where skinning cannot move them.
+static func with_rest_positions(mesh: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var custom := PackedFloat32Array()
+		custom.resize(verts.size() * 3)
+		for i in verts.size():
+			custom[i * 3] = verts[i].x
+			custom[i * 3 + 1] = verts[i].y
+			custom[i * 3 + 2] = verts[i].z
+		arrays[Mesh.ARRAY_CUSTOM0] = custom
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+			Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		out.surface_set_material(s, mesh.surface_get_material(s))
+	return out
+
+
+func pose(joints: Dictionary[StringName, Vector3], turns: Dictionary[StringName, Basis], jaw: float) -> void:
+	var to_local := skeleton.global_transform.affine_inverse()
+	var local_turn := to_local.basis.orthonormalized()
+	for b in skeleton.get_bone_count():
+		var joint := StringName(skeleton.get_bone_name(b))
+		var global_rest := skeleton.get_bone_global_rest(b)
+		if joints.has(joint) and turns.has(joint):
+			skeleton.set_bone_global_pose(b, Transform3D(
+				local_turn * turns[joint] * global_rest.basis, to_local * joints[joint]))
+		elif joint == &"Jaw":
+			skeleton.set_bone_pose_rotation(b, skeleton.get_bone_rest(b).basis.get_rotation_quaternion()
+				* Quaternion(Vector3.RIGHT, jaw))
