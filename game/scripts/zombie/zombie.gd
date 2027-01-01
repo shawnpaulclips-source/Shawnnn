@@ -53,7 +53,7 @@ var _still := 0.0
 var _jaw := 0.05
 var _steps := 0
 ## World seconds it has existed, so its swaying slows with slow motion.
-var _clock := randf() * 20.0
+var _age := randf() * 20.0
 
 
 func _ready() -> void:
@@ -72,7 +72,7 @@ func _ready() -> void:
 
 func _physics_process(dt: float) -> void:
 	_owed += dt
-	_clock += dt
+	_age += dt
 	_tick += 1
 	if _tick % _rate() != 0:
 		return
@@ -332,7 +332,7 @@ func _death_sound() -> void:
 
 
 func _animate_stand() -> void:
-	var t := _clock
+	var t := _age
 	var rest := model.rest
 	var limp := 0.0 if wounds.leg_works("Left") and wounds.leg_works("Right") else 1.0
 	var sway := sin(_gait * TAU) * 0.035 + sin(t * 0.7) * 0.012

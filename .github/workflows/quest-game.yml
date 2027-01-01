@@ -40,6 +40,22 @@ jobs:
           cd game
           godot --headless --xr-mode off --fixed-fps 72 res://tests/tests.tscn 2>&1 | tee ../test.log
           ! grep -E "SCRIPT ERROR|Parse Error" ../test.log
+      - name: Play every other part at once
+        run: |
+          cd game
+          for s in survivor/tests wasteland/tests/tests opening/tests/play shaders/gore/gore_test; do
+            log="../${s//\//_}.log"
+            (
+              if timeout 600 godot --headless --xr-mode off --fixed-fps 72 "res://$s.tscn" > "$log" 2>&1 \
+                && ! grep -qE "SCRIPT ERROR|Parse Error" "$log"; then echo "passed $s"
+              else echo "FAILED $s"; touch ../suite_failed; fi
+            ) &
+          done
+          wait
+          if [ -f ../suite_failed ]; then
+            grep -hE -A3 "not true|FAIL|SCRIPT ERROR|Parse Error" ../*_*.log | head -80
+            exit 1
+          fi
 
   apk:
     needs: test

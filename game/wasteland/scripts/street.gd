@@ -109,7 +109,7 @@ func _ground() -> void:
 	hot.append({"at": Vector3(-0.6, 0.5, -73), "radius": 5.5, "rate": 1.1})
 	# A fire in a drum, for cooking and for company.
 	WLFurniture.barrel(b, Vector3(-4.4, 0, -51.0), Color(0.7, 0.45, 0.3, 0.9))
-	var fire := WLFixtures.Fire.new()
+	var fire := WLFixtures.Campfire.new()
 	fire.position = Vector3(-4.4, 0.92, -51.0)
 	add_child(fire)
 	loose(WLItems.make(&"pot"), Vector3(-5.2, 0.08, -50.6))

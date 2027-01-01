@@ -340,6 +340,7 @@ func _load_lods(path: String) -> void:
 			if absf(src.mesh.get_aabb().size.y - whole.mesh.get_aabb().size.y) > 0.1:
 				push_warning("%s is not the whole body, so it is not used" % at)
 				scene.free()
+				_lod_cache[at] = {}
 				return
 			var mesh := with_rest_positions(src.mesh)
 			var mat := GoreLook.body()
@@ -352,6 +353,8 @@ func _load_lods(path: String) -> void:
 			mesh.surface_set_material(0, mat)
 			_lod_cache[at] = {"mesh": mesh, "skin": src.skin}
 			scene.free()
+		if _lod_cache[at].is_empty():
+			return
 		lods.append(_lod_cache[at])
 
 

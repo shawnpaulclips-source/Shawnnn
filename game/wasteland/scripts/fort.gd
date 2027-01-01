@@ -267,7 +267,7 @@ func _mess(h: WLHouse) -> void:
 	WLFurniture.stove(b, Vector3(18.0, 0, -49.6), 0.0)
 	WLFurniture.counter(b, Vector3(20.5, 0, -49.6), 0.0, 3.0, true)
 	WLFixtures.Tap.make(self, Transform3D(Basis.IDENTITY, Vector3(20.5, 0.93, -49.8)), 0.16)
-	var fire := WLFixtures.Fire.new()
+	var fire := WLFixtures.Campfire.new()
 	fire.position = Vector3(17.85, 0.93, -49.45)
 	add_child(fire)
 	h.loot(WLItems.make(&"pot"), Vector3(18.3, 1.0, -49.4))

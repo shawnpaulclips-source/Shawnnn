@@ -74,7 +74,7 @@ class Tap extends Node3D:
 
 
 ## Flame you can cook over.
-class Fire extends Node3D:
+class Campfire extends Node3D:
 	var _light: OmniLight3D
 	var _bits: CPUParticles3D
 
