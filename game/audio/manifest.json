@@ -850,6 +850,13 @@
    "category": "animal",
    "seconds": 0.88,
    "loop": false
+  },
+  {
+   "file": "sfx/heartbeat_01.wav",
+   "id": "heartbeat",
+   "category": "player",
+   "seconds": 0.49,
+   "loop": false
   }
  ]
 }
