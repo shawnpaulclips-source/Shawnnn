@@ -1,8 +1,9 @@
 class_name Hand
 extends Node3D
 ## One hand. Something else sets its transform, grip and trigger each step: the
-## headset controllers in play, a script in tests. -Z points out of the thumb
-## side of the fist, the way a held stick points.
+## headset controllers in play, a script in tests. Axes follow the OpenXR grip
+## pose: -Z leaves the thumb side of the fist, the way a held stick points, the
+## knuckles face -Y and the wrist is at +Y.
 
 const GRAB_REACH := 0.11
 
@@ -19,6 +20,7 @@ var controller: XRController3D
 var _was := Transform3D.IDENTITY
 var _blade_was: Array[Vector3] = []
 var _closed := false
+var _in_flesh := false
 var _used := false
 var _lid: Backpack
 var _fingers: Array[Node3D] = []
@@ -41,7 +43,9 @@ func buzz(strength: float, seconds: float) -> void:
 		controller.trigger_haptic_pulse("haptic", 0.0, clampf(strength, 0.0, 1.0), seconds, 0.0)
 
 
-func step(dt: float) -> void:
+func step(world_dt: float) -> void:
+	# Your hands move in real time even when the world is slowed.
+	var dt := world_dt / Engine.time_scale
 	_trail.append((global_position - _was.origin) / dt)
 	if _trail.size() > 5:
 		_trail.pop_front()
@@ -62,7 +66,7 @@ func step(dt: float) -> void:
 		item.use()
 	_used = used
 	if item and player and item.global_position.distance_to(player.mouth_position()) < 0.16:
-		item.at_mouth(player, dt)
+		item.at_mouth(player, world_dt)
 
 	if item:
 		item.follow()
@@ -140,17 +144,24 @@ func _let_go() -> void:
 
 
 func _fight(dt: float) -> void:
+	if item and item.strike(self, dt):
+		return
 	var zombies := get_tree().get_nodes_in_group("enemies")
 	if item and item.has_blade():
 		var base := item.to_global(item.blade_base)
 		var tip := item.to_global(item.blade_tip)
+		var cut_now := false
 		if _blade_was.size() == 2:
 			for z: Enemy in zombies:
 				var deep := z.blade(get_instance_id(), _blade_was[0], _blade_was[1], base, tip, dt)
 				if deep > 0.0:
+					if not _in_flesh and item is BitItem:
+						item.wear_out()
+					cut_now = true
 					# Bone answers with a heavier buzz. The blade itself never stops.
 					buzz(0.2 + deep * 0.8, 0.03)
 		_blade_was = [base, tip]
+		_in_flesh = cut_now
 	elif item and not item is Backpack:
 		var head := item.global_position
 		var motion := (global_transform * _was.affine_inverse() * head)
@@ -170,35 +181,34 @@ func _build() -> void:
 	var skin := Props._mat(Color(0.52, 0.34, 0.25), 0.65)
 	var glove := Props._mat(Color(0.12, 0.125, 0.09), 0.95)
 	var cuff := Props._mat(Color(0.23, 0.25, 0.16), 0.95)
-	# Fist wraps the Z axis: palm faces inward, knuckles outward.
 	_pill(self, glove, 0.021, 0.085, Vector3(0.022 * s, -0.004, -0.018), Vector3(0, 0, 0))
 	_pill(self, glove, 0.021, 0.085, Vector3(0.022 * s, -0.004, 0.018), Vector3(0, 0, 0))
 	_pill(self, glove, 0.020, 0.080, Vector3(0.022 * s, -0.004, 0.0), Vector3(0, 0, 0))
 	for k in 4:
 		var root := Node3D.new()
-		root.position = Vector3(0.022 * s, 0.034 - absf(k - 1.3) * 0.002, -0.030 + k * 0.0195)
+		root.position = Vector3(0.022 * s, -0.034 + absf(k - 1.3) * 0.002, -0.030 + k * 0.0195)
 		add_child(root)
 		_fingers.append(root)
 		var at: Node3D = root
 		for j in 3:
 			var n: float = [0.040, 0.027, 0.021][j] * (1.0 - absf(k - 1.2) * 0.07)
-			_pill(at, glove if j == 0 else skin, 0.0098 - j * 0.0009, n + 0.018, Vector3(0, n * 0.5, 0), Vector3.ZERO)
+			_pill(at, glove if j == 0 else skin, 0.0098 - j * 0.0009, n + 0.018, Vector3(0, -n * 0.5, 0), Vector3.ZERO)
 			if j < 2:
 				var next := Node3D.new()
-				next.position.y = n
+				next.position.y = -n
 				at.add_child(next)
 				at = next
 	_thumb = Node3D.new()
-	_thumb.position = Vector3(0.010 * s, -0.022, -0.036)
+	_thumb.position = Vector3(0.010 * s, 0.022, -0.036)
 	add_child(_thumb)
-	_pill(_thumb, glove, 0.0125, 0.05, Vector3(0, 0.018, 0), Vector3.ZERO)
-	_pill(_thumb, skin, 0.0108, 0.044, Vector3(-0.004 * s, 0.05, 0.002), Vector3(0, 0, 0.25 * s))
+	_pill(_thumb, glove, 0.0125, 0.05, Vector3(0, -0.018, 0), Vector3.ZERO)
+	_pill(_thumb, skin, 0.0108, 0.044, Vector3(-0.004 * s, -0.05, 0.002), Vector3(0, 0, -0.25 * s))
 	var arm := CylinderMesh.new()
-	arm.top_radius = 0.029
-	arm.bottom_radius = 0.045
+	arm.top_radius = 0.045
+	arm.bottom_radius = 0.029
 	arm.height = 0.22
-	Props._add(self, arm, cuff, Vector3(0.022 * s, -0.155, 0.0))
-	Props._add(self, Props._can(0.033, 0.03), glove, Vector3(0.022 * s, -0.052, 0.0))
+	Props._add(self, arm, cuff, Vector3(0.022 * s, 0.155, 0.0))
+	Props._add(self, Props._can(0.033, 0.03), glove, Vector3(0.022 * s, 0.052, 0.0))
 
 
 static func _pill(to: Node3D, mat: Material, r: float, h: float, at: Vector3, turn: Vector3) -> void:
@@ -218,9 +228,9 @@ func _curl(dt: float) -> void:
 			c = 0.82
 		var node: Node3D = _fingers[k]
 		for j in 3:
-			var want: float = (0.12 + c * [1.35, 1.75, 1.1][j]) * s
+			var want: float = (0.12 + c * [1.35, 1.75, 1.1][j]) * -s
 			node.rotation.z = lerp_angle(node.rotation.z, want, minf(1.0, dt * 22.0))
 			if j < 2:
 				node = node.get_child(node.get_child_count() - 1)
 	var fold := 1.0 if item else grip
-	_thumb.rotation = _thumb.rotation.lerp(Vector3(-0.9 + fold * 0.75, 0, (0.1 + fold * 0.55) * s), minf(1.0, dt * 18.0))
+	_thumb.rotation = _thumb.rotation.lerp(Vector3(0.9 - fold * 0.75, 0, -(0.1 + fold * 0.55) * s), minf(1.0, dt * 18.0))

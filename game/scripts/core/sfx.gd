@@ -21,7 +21,10 @@ func _ready() -> void:
 			stem = stem.substr(0, cut)
 		if not _bank.has(stem):
 			_bank[StringName(stem)] = []
-		_bank[StringName(stem)].append(load(DIR + f))
+		var s: AudioStream = load(DIR + f)
+		if s is AudioStreamOggVorbis:
+			s.loop = stem.ends_with("_loop")
+		_bank[StringName(stem)].append(s)
 	for i in VOICES:
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 3.0
@@ -48,8 +51,6 @@ func loop(sound: StringName, parent: Node, volume_db := 0.0) -> void:
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = _bank[sound][0]
-	if p.stream is AudioStreamOggVorbis:
-		p.stream.loop = true
 	p.volume_db = volume_db
 	parent.add_child(p)
 	p.play()

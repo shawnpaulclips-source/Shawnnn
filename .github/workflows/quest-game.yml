@@ -1,0 +1,128 @@
+name: Quest game
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["game/**", ".github/workflows/quest-game.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["game/**", ".github/workflows/quest-game.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quest-game-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT: "4.8"
+  GODOT_SHA256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+  VENDORS: 5.2.1
+  VENDORS_SHA256: feeac18cae3274b007607ddd032bdf4aaf3f1f60cba13619b7d7e02019dee2f8
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get Godot
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable_linux.x86_64.zip"
+          echo "$GODOT_SHA256  godot.zip" | sha256sum -c
+          unzip -q godot.zip && sudo mv Godot_v*_linux.x86_64 /usr/local/bin/godot
+      - name: Import
+        run: cd game && godot --headless --import
+      - name: Play the fight and check the rules
+        run: |
+          cd game
+          godot --headless --xr-mode off --fixed-fps 72 res://tests/tests.tscn 2>&1 | tee ../test.log
+          ! grep -E "SCRIPT ERROR|Parse Error" ../test.log
+
+  apk:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/godot-kit
+          key: godot-kit-${{ env.GODOT }}-${{ env.VENDORS }}-1
+      # The same key every time lets a new build install over the old one.
+      - uses: actions/cache@v6
+        with:
+          path: ~/signing
+          key: quest-playtest-signing-1
+      - name: Get Godot, its Android templates and the Quest plugin
+        run: |
+          mkdir -p ~/godot-kit ~/signing && cd ~/godot-kit
+          if [ ! -f vendors.zip ]; then
+            base="https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable"
+            curl -fsSL -o godot.zip "${base}_linux.x86_64.zip"
+            curl -fsSL -o t.tpz "${base}_export_templates.tpz"
+            unzip -q t.tpz "templates/android_*" "templates/version.txt" && rm t.tpz
+            curl -fsSL -o vendors.zip "https://github.com/GodotVR/godot_openxr_vendors/releases/download/$VENDORS-stable/godotopenxrvendorsaddon.zip"
+          fi
+          echo "$GODOT_SHA256  godot.zip" | sha256sum -c
+          echo "$VENDORS_SHA256  vendors.zip" | sha256sum -c
+          unzip -q godot.zip -d /tmp/godot && sudo mv /tmp/godot/Godot_v*_linux.x86_64 /usr/local/bin/godot
+          dest="$HOME/.local/share/godot/export_templates/$GODOT.stable"
+          mkdir -p "$dest" && cp templates/* "$dest/"
+          unzip -q vendors.zip -d /tmp/vendors
+          mkdir -p "$GITHUB_WORKSPACE/game/addons"
+          cp -r /tmp/vendors/asset/addons/godotopenxrvendors "$GITHUB_WORKSPACE/game/addons/"
+          [ -f ~/signing/playtest.keystore ] || keytool -genkeypair -keystore ~/signing/playtest.keystore \
+            -storepass android -keypass android -alias playtest -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Playtest"
+      - name: Tell Godot where the Android tools are
+        run: |
+          mkdir -p ~/.config/godot
+          for f in editor_settings-4.tres editor_settings-$GODOT.tres; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' \
+              "$JAVA_HOME_17_X64" "$ANDROID_HOME" > ~/.config/godot/$f
+          done
+      - name: Build the APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /home/runner/signing/playtest.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: playtest
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          cd game && mkdir -p build
+          sed -i "s/^version\/code=.*/version\/code=$GITHUB_RUN_NUMBER/" export_presets.cfg
+          godot --headless --import
+          godot --headless --install-android-build-template --export-release Quest build/fallout-zone-quest.apk 2>&1 | tee ../export.log
+          test -s build/fallout-zone-quest.apk
+      - name: Check the APK is a signed Quest app
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=game/build/fallout-zone-quest.apk
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -E "^package|sdkVersion|native-code"
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifest.txt
+          grep -q "com.oculus.intent.category.VR" manifest.txt
+          grep -o "com.oculus.supportedDevices\|quest[0-9a-z|]*" manifest.txt | sort -u
+          unzip -l "$apk" | grep -E "libgodot|openxr|\.so"
+          ls -lh "$apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fallout-zone-quest
+          path: game/build/fallout-zone-quest.apk
+          if-no-files-found: error
+      # A direct download link that works from a phone. Replaced by every build.
+      - name: Publish the playtest download
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-dc4fqm'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Rough test build for a standalone Quest. Built from ${GITHUB_SHA::7}."
+          if gh release view playtest >/dev/null 2>&1; then
+            gh release edit playtest --notes "$notes" --prerelease
+          else
+            gh release create playtest --target "$GITHUB_SHA" --prerelease --title "Playtest build" --notes "$notes"
+          fi
+          gh release upload playtest game/build/fallout-zone-quest.apk --clobber

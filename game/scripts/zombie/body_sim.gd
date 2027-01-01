@@ -11,10 +11,13 @@ var target: Dictionary[StringName, Vector3] = {}
 ## 0 limp, 1 fully driven.
 var strength: Dictionary[StringName, float] = {}
 var muscle := 1.0
+## Height of the floor the body is over.
+var floor_y := 0.0
 var space: PhysicsDirectSpaceState3D
 ## Each pin: {a, b, t, at}: the point t of the way from a to b is held at `at`.
 var pins: Array[Dictionary] = []
 
+var _last_dt := 1.0 / 72.0
 var _links: Array[Array] = []
 var _inv_mass: Dictionary[StringName, float] = {}
 
@@ -67,6 +70,22 @@ func remove(part: StringName) -> void:
 	_links = _links.filter(func(l: Array) -> bool: return pos.has(l[0]) and pos.has(l[1]))
 
 
+## Binds two joints together at a distance, such as wrists behind a metal bar.
+func tie(a: StringName, b: StringName, apart: float) -> void:
+	if has(a) and has(b):
+		_links.append([a, b, apart, 1.0, &"tie"])
+
+
+## Removes the tie between two joints, or every tie when given none.
+func untie(a: StringName = &"", b: StringName = &"") -> void:
+	_links = _links.filter(func(l: Array) -> bool:
+		return l.size() < 5 or (a != &"" and not ((l[0] == a and l[1] == b) or (l[0] == b and l[1] == a))))
+
+
+func is_tied() -> bool:
+	return _links.any(func(l: Array) -> bool: return l.size() > 4)
+
+
 ## Lets a tearing joint pull apart before it gives.
 func set_gap(part: StringName, metres: float) -> void:
 	for l in _links:
@@ -80,13 +99,20 @@ func push(joint: StringName, velocity: Vector3, dt: float) -> void:
 
 
 func step(dt: float, grip_floor: float) -> void:
+	# Slow motion changes the step size. Speed is stored as distance per step, so
+	# rescale it, and make drag and muscle depend on time instead of step count.
+	var beat := dt * 72.0
+	if not is_equal_approx(dt, _last_dt):
+		for j in pos:
+			prev[j] = pos[j] - (pos[j] - prev[j]) * (dt / _last_dt)
+		_last_dt = dt
 	for j in pos:
 		var p := pos[j]
 		var k := clampf(strength[j] * muscle, 0.0, 1.0)
-		var vel := (p - prev[j]) * (0.985 if k < 0.05 else 0.90)
+		var vel := (p - prev[j]) * pow(0.985 if k < 0.05 else 0.90, beat)
 		prev[j] = p
 		p += vel + Vector3(0, -9.8 * (1.0 - k), 0) * dt * dt
-		pos[j] = p.lerp(target[j], k * k * 0.35)
+		pos[j] = p.lerp(target[j], 1.0 - pow(1.0 - k * k * 0.35, beat))
 	for i in 10:
 		for l in _links:
 			var a: StringName = l[0]
@@ -111,8 +137,8 @@ func step(dt: float, grip_floor: float) -> void:
 			var hit := space.intersect_ray(q)
 			if not hit.is_empty() and hit.normal.y < 0.7:
 				p += hit.normal * maxf(0.0, (hit.position - p).dot(hit.normal) + 0.05)
-		if p.y < 0.05:
-			p.y = 0.05
+		if p.y < floor_y + 0.05:
+			p.y = floor_y + 0.05
 			var slide := p - prev[j]
 			slide.y = 0.0
 			p -= slide * grip_floor

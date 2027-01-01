@@ -14,6 +14,8 @@ var health := 100.0
 ## Other systems change these: weight and hunger slow you, exhaustion weakens rips.
 var pace := 1.0
 var strength := 1.0
+## 1 fresh, 0 exhausted. Fast swings and ripping use it up, standing still brings it back.
+var stamina := 1.0
 ## Cutscenes set this to hold the feet still. Head and hands always stay free.
 var rooted := false
 ## Child of the left wrist, for the watch.
@@ -30,8 +32,10 @@ var _vignette: ShaderMaterial
 var _hurt := 0.0
 var _black := 1.0
 var _fade := 0.0
+var _slow_tint := 0.0
 var _turned := false
 var _flipped := false
+var _slowed := false
 var _since_hurt := 10.0
 var _clap_ready := true
 var _beat := 0.0
@@ -73,11 +77,12 @@ func _ready() -> void:
 		hands.append(hand)
 		if is_left:
 			wrist = Node3D.new()
-			wrist.position = Vector3(-0.022, -0.075, 0.0)
+			wrist.position = Vector3(-0.022, 0.075, 0.0)
 			hand.add_child(wrist)
 	add_to_group("player")
 	_build_vignette()
 	_build_sheath()
+	_build_gauge()
 
 
 func _build_vignette() -> void:
@@ -99,6 +104,24 @@ func _build_sheath() -> void:
 	add_child(_sheath)
 	Props._add(_sheath, Props._box(0.03, 0.22, 0.05), Props._mat(Color(0.11, 0.08, 0.05), 0.9), Vector3(0, -0.15, 0))
 	Props._add(_sheath, Props._box(0.034, 0.02, 0.056), Props._mat(Color(0.2, 0.15, 0.09), 0.9), Vector3(0, -0.06, 0))
+
+
+## Frames a second on the right cuff, so a playtest can report how it runs.
+func _build_gauge() -> void:
+	var l := Label3D.new()
+	l.pixel_size = 0.0005
+	l.font_size = 48
+	l.modulate = Color(0.75, 0.85, 0.45)
+	l.outline_size = 0
+	l.position = Vector3(0.062, 0.11, 0)
+	l.rotation = Vector3(0, PI / 2, PI / 2)
+	hands[1].add_child(l)
+	var t := Timer.new()
+	t.wait_time = 0.5
+	t.autostart = true
+	t.ignore_time_scale = true
+	t.timeout.connect(func() -> void: l.text = "%d fps" % Engine.get_frames_per_second())
+	add_child(t)
 
 
 func give(new_knife: Knife, new_pack: Backpack) -> void:
@@ -134,6 +157,8 @@ func _read_controllers(dt: float) -> void:
 	var ahead := Vector3(-look.z.x, 0, -look.z.z).normalized()
 	var side := Vector3(look.x.x, 0, look.x.z).normalized()
 	velocity = Vector3.ZERO if stick.length() < 0.15 or _down or rooted else (ahead * stick.y + side * stick.x) * WALK * pace
+	if Game.is_slow:
+		velocity *= 2.0
 	velocity.y = 0.0 if is_on_floor() else _falling - 9.8 * dt
 	_falling = velocity.y
 	move_and_slide()
@@ -151,6 +176,10 @@ func _read_controllers(dt: float) -> void:
 			if h.item:
 				h.item.flip()
 	_flipped = flip
+	var slow := right.is_button_pressed("by_button") or left.is_button_pressed("by_button")
+	if slow and not _slowed:
+		Game.set_slow(not Game.is_slow)
+	_slowed = slow
 
 
 ## The body stays under the head, so leaning and real steps both work.
@@ -222,8 +251,7 @@ func try_reach_back(hand: Hand) -> bool:
 			pack.worn = false
 			pack.collision_layer = 2
 			pack.collision_mask = 3
-			# Hangs from the fist by its top loop.
-			pack.hold = Transform3D(Basis(Vector3.RIGHT, 0.0), Vector3(0, -Backpack.ROOM.y * 0.5 - 0.04, 0.1))
+			pack.hang_next = true
 			hand.take(pack)
 			Sfx.play(&"item_grab", hand.global_position)
 			return true
@@ -290,6 +318,15 @@ func light_on(at: Vector3) -> float:
 func hurt(amount: float, from: Vector3) -> void:
 	if _down:
 		return
+	# The pack held out in front takes the bite for you.
+	for h in hands:
+		if h.item == pack and pack:
+			var guard := (pack.global_position - camera.global_position) * Vector3(1, 0, 1)
+			var bite := (from - camera.global_position) * Vector3(1, 0, 1)
+			if guard.normalized().dot(bite.normalized()) > 0.6:
+				h.buzz(1.0, 0.15)
+				Sfx.play(&"punch", pack.global_position, -3.0)
+				return
 	health -= amount
 	was_hurt.emit(amount)
 	_hurt = 1.0
@@ -299,6 +336,7 @@ func hurt(amount: float, from: Vector3) -> void:
 	Sfx.play(&"punch", camera.global_position.lerp(from, 0.3))
 	if health <= 0.0:
 		_down = true
+		Game.set_slow(false)
 		fell.emit()
 
 
@@ -318,19 +356,37 @@ func fade(to: float) -> void:
 	_fade = to
 
 
+func tire(amount: float) -> void:
+	stamina = maxf(0.0, stamina - amount)
+
+
+## How hard you can pull right now.
+func power() -> float:
+	return strength * lerpf(0.55, 1.0, smoothstep(0.0, 0.4, stamina))
+
+
 func revive() -> void:
 	health = 100.0
+	stamina = 1.0
 	_down = false
 	_black = 1.0
 
 
 func _feel(dt: float) -> void:
 	_since_hurt += dt
+	var effort := 0.0
+	for h in hands:
+		effort += maxf(0.0, h.velocity.length() - 2.5)
+	tire(effort * dt * 0.035)
+	if effort == 0.0:
+		stamina = minf(1.0, stamina + dt * (0.14 if velocity.length() < 0.2 else 0.06))
 	if _since_hurt > 6.0 and not _down:
 		health = minf(100.0, health + dt * 6.0)
 	_hurt = move_toward(_hurt, (1.0 - health / 100.0) * 0.75, dt * 1.4)
 	_black = move_toward(_black, 1.0 if _down else _fade, dt * 0.8)
 	_vignette.set_shader_parameter("hurt", _hurt)
+	_slow_tint = move_toward(_slow_tint, 1.0 if Game.is_slow else 0.0, dt / Engine.time_scale * 4.0)
+	_vignette.set_shader_parameter("slow", _slow_tint)
 	_vignette.set_shader_parameter("black", _black)
 	# Your heart gets louder as something closes in behind you.
 	_beat -= dt
