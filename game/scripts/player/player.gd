@@ -82,6 +82,7 @@ func _ready() -> void:
 	add_to_group("player")
 	_build_vignette()
 	_build_sheath()
+	_build_gauge()
 
 
 func _build_vignette() -> void:
@@ -103,6 +104,24 @@ func _build_sheath() -> void:
 	add_child(_sheath)
 	Props._add(_sheath, Props._box(0.03, 0.22, 0.05), Props._mat(Color(0.11, 0.08, 0.05), 0.9), Vector3(0, -0.15, 0))
 	Props._add(_sheath, Props._box(0.034, 0.02, 0.056), Props._mat(Color(0.2, 0.15, 0.09), 0.9), Vector3(0, -0.06, 0))
+
+
+## Frames a second on the right cuff, so a playtest can report how it runs.
+func _build_gauge() -> void:
+	var l := Label3D.new()
+	l.pixel_size = 0.0005
+	l.font_size = 48
+	l.modulate = Color(0.75, 0.85, 0.45)
+	l.outline_size = 0
+	l.position = Vector3(0.062, 0.11, 0)
+	l.rotation = Vector3(0, PI / 2, PI / 2)
+	hands[1].add_child(l)
+	var t := Timer.new()
+	t.wait_time = 0.5
+	t.autostart = true
+	t.ignore_time_scale = true
+	t.timeout.connect(func() -> void: l.text = "%d fps" % Engine.get_frames_per_second())
+	add_child(t)
 
 
 func give(new_knife: Knife, new_pack: Backpack) -> void:

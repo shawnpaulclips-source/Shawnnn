@@ -16,7 +16,7 @@ general/3d_panning_strength=1.0
 
 Game="*res://scripts/core/game.gd"
 Sfx="*res://scripts/core/sfx.gd"
-Gore="*res://scripts/core/gore.gd"
+Gore="*res://shaders/gore/gore_fx.gd"
 
 [layer_names]
 
@@ -40,7 +40,7 @@ anti_aliasing/quality/msaa_3d=2
 [xr]
 
 openxr/enabled=true
-openxr/foveation_level=2
+openxr/foveation_level=3
 openxr/foveation_dynamic=true
 openxr/startup_alert=false
 shaders/enabled=true

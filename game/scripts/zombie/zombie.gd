@@ -25,6 +25,8 @@ var debris: Array[LimbItem] = []
 @export var body_glb := ""
 ## Spawned lying still. It opens its eyes when you are close and looking away.
 var playing_dead := false
+## What is tied up: wrists, ankles, torso. Whoever ties it also adds the sim ties.
+var bound: Dictionary[StringName, bool] = {}
 ## Names of small pieces that are gone, and fingers that are broken.
 var missing: Dictionary[StringName, bool] = {}
 var broken: Dictionary[StringName, bool] = {}
@@ -44,6 +46,10 @@ var _next_noise := 2.0
 var _bleeds: Array[Dictionary] = []
 var _heard := Vector3.INF
 var _last_known := Vector3.ZERO
+var _owed := 0.0
+var _tick := randi() % 8
+## Seconds a dead body has barely moved.
+var _still := 0.0
 var _jaw := 0.05
 var _steps := 0
 
@@ -63,7 +69,14 @@ func _ready() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	_owed += dt
+	_tick += 1
+	if _tick % _rate() != 0:
+		return
+	dt = _owed
+	_owed = 0.0
 	sim.space = get_world_3d().direct_space_state
+	_find_floor(dt)
 	_think(dt)
 	_animate(dt)
 	_update_grips()
@@ -74,6 +87,29 @@ func _physics_process(dt: float) -> void:
 	_turns = sim.orientations()
 	_bleed(dt)
 	_pose()
+
+
+## Follows stairs, attics and basements. Keeps the last height over a gap.
+func _find_floor(dt: float) -> void:
+	var at := sim.pos[&"Hips"] if mode == Mode.DEAD else global_position + Vector3(0, 0.6, 0)
+	var q := PhysicsRayQueryParameters3D.create(at, at + Vector3(0, -3.0, 0), 1)
+	var hit := sim.space.intersect_ray(q)
+	if hit.is_empty():
+		return
+	sim.floor_y = hit.position.y
+	global_position.y = move_toward(global_position.y, sim.floor_y, dt * 4.0)
+
+
+## Bodies nobody is close to think and move less often.
+func _rate() -> int:
+	if target == null or not grips.is_empty():
+		return 1
+	var far := target.global_position.distance_to(global_position)
+	if mode == Mode.DEAD and _still > 2.0:
+		return 8
+	if far > 15.0 or (mode == Mode.WAITING and far > 4.0):
+		return 4
+	return 2 if far > 8.0 else 1
 
 
 func _pose() -> void:
@@ -118,6 +154,8 @@ func hear(at: Vector3) -> void:
 func _think(dt: float) -> void:
 	if mode == Mode.DEAD:
 		_speed = 0.0
+		var moved := sim.pos[&"Chest"].distance_to(sim.prev[&"Chest"]) / sim._last_dt
+		_still = _still + dt if moved < 0.05 else 0.0
 		return
 	sim.muscle = move_toward(sim.muscle, 1.0, dt * 0.9)
 	var goal := target.global_position if target else global_position
@@ -160,6 +198,8 @@ func _think(dt: float) -> void:
 		top *= 0.7
 	if mode == Mode.CRAWLING and not (wounds.arm_works("Left") or wounds.arm_works("Right")):
 		top = 0.0
+	if bound.has(&"ankles") and (bound.has(&"wrists") or bound.has(&"torso")):
+		top = 0.0
 	var held := not grips.is_empty()
 	var want := 0.0 if far < 0.72 or held or sim.muscle < 0.6 else top
 	_speed = move_toward(_speed, want, dt * 1.5)
@@ -176,7 +216,6 @@ func _think(dt: float) -> void:
 	if mode == Mode.CRAWLING:
 		drift += global_basis.z * 0.3
 	global_position += drift * minf(1.0, dt * 3.0) * (1.0 if held or sim.muscle < 0.7 else 0.15)
-	global_position.y = 0.0
 	_think_attack(dt, far)
 	_next_noise -= dt
 	if _next_noise <= 0.0:
@@ -213,7 +252,7 @@ func can_call() -> bool:
 
 ## How well a hand holds on, 0..1, by the fingers it has left.
 func grip_of(side: String) -> float:
-	if not wounds.arm_works(side) or sim.is_tied():
+	if not wounds.arm_works(side) or bound.has(&"wrists") or bound.has(&"torso"):
 		return 0.0
 	var gone := 0
 	for f in ZombieModel.FINGERS:
@@ -224,7 +263,7 @@ func grip_of(side: String) -> float:
 
 
 func _can_stand() -> bool:
-	if wounds.is_gone(&"LeftFoot") or wounds.is_gone(&"RightFoot"):
+	if bound.has(&"ankles") or wounds.is_gone(&"LeftFoot") or wounds.is_gone(&"RightFoot"):
 		return false
 	return wounds.leg_works("Left") or wounds.leg_works("Right")
 
@@ -268,11 +307,19 @@ func _animate(dt: float) -> void:
 	var step := int(_gait * 2.0)
 	if step != _steps:
 		_steps = step
-		Sfx.play(&"zombie_footstep", global_position, -6.0)
+		_footstep()
 	if mode == Mode.CRAWLING:
 		_animate_crawl()
 	else:
 		_animate_stand()
+
+
+func _footstep() -> void:
+	Sfx.play(&"zombie_footstep", global_position, -6.0)
+
+
+func _death_sound() -> void:
+	Sfx.play(&"zombie_death", sim.pos[&"Neck"])
 
 
 func _animate_stand() -> void:
@@ -297,7 +344,9 @@ func _animate_stand() -> void:
 		_leg_targets(side, hips + lean * (rest[StringName(side + "UpperLeg")] - rest[&"Hips"]), ankle)
 		var shoulder: Vector3 = hips + lean * (rest[StringName(side + "UpperArm")] - rest[&"Hips"])
 		var hand := shoulder + Vector3(0.07 * s, -0.47, 0.13 + sin(_gait * TAU) * 0.08 * s)
-		if not waiting:
+		if bound.has(&"torso"):
+			hand = shoulder + lean * Vector3(0.02 * s, -0.5, 0.0)
+		elif not waiting:
 			var wob := Vector3(sin(t * 1.3 + s), cos(t * 1.7 + s), 0) * 0.04
 			hand = shoulder + Vector3(-0.03 * s, -0.14 - 0.10 * (1.0 + s * 0.6), 0.40) + wob
 			if _attack > 0.0:
@@ -383,7 +432,7 @@ static func _two_bone(a: Vector3, c: Vector3, l1: float, l2: float, pole: Vector
 
 ## World seconds in this step. Hands pass real seconds, which differ in slow motion.
 func _step() -> float:
-	return get_physics_process_delta_time()
+	return sim._last_dt
 
 
 static func _side(joint: StringName) -> String:
@@ -555,6 +604,8 @@ func _end_strip(source: int, joint: StringName) -> void:
 # --- Wound marks on the skin --------------------------------------------------
 
 func _add_wound(joint: StringName, a: Vector3, b: Vector3, radius: float, depth: float) -> int:
+	if depth > 0.0:
+		model.open()
 	var skin := model.skins[joint]
 	if not _marks.has(skin):
 		_marks[skin] = {"a": [], "b": [], "next": 0, "dirty": false}
@@ -571,6 +622,9 @@ func _add_wound(joint: StringName, a: Vector3, b: Vector3, radius: float, depth:
 
 
 func _flush_marks() -> void:
+	# An untouched body is one mesh, so there is nothing to mark on its pieces yet.
+	if model.whole.visible:
+		return
 	for skin in _marks:
 		var m := _marks[skin]
 		if not m.dirty:
@@ -613,6 +667,12 @@ func _old_wounds() -> void:
 		var a := model.rest[joint].lerp(model.rest[p[0]], randf_range(0.25, 0.75))
 		var out: Vector3 = Vector3(randf_range(-0.6, 0.6), randf_range(-0.2, 0.2), 1.0).normalized() * p[1]
 		_add_wound(joint, a + out, a + out + Vector3(randfn(0, 0.02), randfn(0, 0.03), 0), randf_range(0.008, 0.016), -0.3)
+	var from := PackedVector4Array()
+	var to := PackedVector4Array()
+	for m in _marks.values():
+		from.append_array(PackedVector4Array(m.a))
+		to.append_array(PackedVector4Array(m.b))
+	model.paint_old_wounds(from, to)
 
 
 func _bleed(dt: float) -> void:
@@ -892,6 +952,7 @@ func _update_picks() -> void:
 func take_out(bit: Dictionary, hand: Object = null) -> BitItem:
 	var at := _part_transform(bit.joint) * (bit.centre as Vector3)
 	missing[bit.name] = true
+	model.open()
 	model.inside.erase(bit.mesh)
 	model.eyes.erase(bit.mesh)
 	if model.meat.has(bit.mesh):
@@ -982,6 +1043,7 @@ func _update_grips() -> void:
 # --- Coming apart -------------------------------------------------------------
 
 func _show_caps(part: StringName, both: bool) -> void:
+	model.open()
 	if model.caps.has(part):
 		model.caps[part].visible = true
 	if both and model.cap_ends.has(part):
@@ -1031,5 +1093,8 @@ func _die() -> void:
 	mode = Mode.DEAD
 	sim.muscle = 0.0
 	_jaw = 0.25
-	Sfx.play(&"zombie_death", sim.pos[&"Neck"])
+	_death_sound()
 	died.emit()
+	get_tree().create_timer(2.5).timeout.connect(func() -> void:
+		if is_instance_valid(self):
+			Gore.pool(sim.pos[&"Chest"]))

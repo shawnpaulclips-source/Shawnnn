@@ -601,3 +601,58 @@ func test_a_living_person_bleeds_out() -> void:
 	z.wounds.blood = 0.02
 	await steps(60)
 	check(z.is_dead(), "but it kills")
+
+
+func test_untouched_body_is_cheap_and_opens_when_cut() -> void:
+	await stand()
+	var shown := func() -> int: return z.model.skeleton.find_children("*", "MeshInstance3D", true, false).filter(
+		func(n: MeshInstance3D) -> bool: return n.visible).size()
+	check(z.model.whole.visible and z.model.whole.mesh.get_surface_count() <= 4, "one mesh, %d surfaces" % z.model.whole.mesh.get_surface_count())
+	check(shown.call() <= 3, "only the body and eyes are drawn, %d" % shown.call())
+	hold_knife(Vector3.FORWARD)
+	await slash(mid(&"Chest"), Vector3.RIGHT, Vector3.FORWARD)
+	check(not z.model.whole.visible and shown.call() > 10, "pieces take over")
+
+
+func test_far_zombie_runs_slower_but_still_arrives() -> void:
+	z.target = main.player
+	z.wake()
+	main.player.global_position = Vector3(0, 0, 14)
+	var from := z.global_position
+	await steps(216)
+	check(z._rate() == 4 or z._rate() == 2, "reduced rate")
+	var went := z.global_position.distance_to(from)
+	check(went > 0.8, "walks at normal speed, %.2f m in 3 s" % went)
+	check(joint(&"Head").y > 1.2, "and stays upright")
+
+
+func test_zombie_stands_on_a_raised_floor() -> void:
+	room.block(Vector3(2, 0.2, 2), Vector3(-1.5, 1.0, 2.5), null)
+	await steps(2)
+	var up := room.spawn(Zombie.new(), Vector3(-1.5, 1.3, 2.5)) as Zombie
+	up.target = null
+	up.wake()
+	await steps(120)
+	check(absf(up.global_position.y - 1.1) < 0.02, "feet at %.2f" % up.global_position.y)
+	up.wounds.stab_brain()
+	up._die()
+	await steps(150)
+	check(up.sim.pos[&"Hips"].y > 1.0, "and its body lies there too")
+
+
+func test_second_zombie_is_quick_to_make() -> void:
+	var t := Time.get_ticks_usec()
+	room.spawn(Zombie.new(), Vector3(2, 0, 2))
+	print("      made in %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+
+
+func test_bound_zombie_cannot_claw_or_walk() -> void:
+	z.target = main.player
+	z.bound[&"wrists"] = true
+	z.bound[&"ankles"] = true
+	z.wake()
+	check(z.grip_of("Left") == 0.0, "no claws")
+	await steps(200)
+	var from := z.global_position
+	await steps(150)
+	check(z.mode == Zombie.Mode.CRAWLING and z.global_position.distance_to(from) < 0.15, "writhes in place")
