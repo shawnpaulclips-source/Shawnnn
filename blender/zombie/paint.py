@@ -8,7 +8,7 @@ from surf import Noise
 
 # Areas of the inside texture, as u0, v0, u1, v1 with v pointing up.
 TILES = {"flesh": (0, .5, .5, 1), "stump": (.5, .75, .75, 1), "bone": (.75, .875, .875, 1), "artery": (.875, .875, 1, 1),
-         "teeth": (.75, .75, .875, .875), "eye": (.875, .75, 1, .875), "tongue": (.5, .625, .625, .75), "free": (0, 0, 1, .5)}
+         "teeth": (.75, .75, .875, .875), "eye": (.875, .75, 1, .875), "tongue": (.5, .625, .625, .75), "wound": (.625, .5, .75, .625), "free": (0, 0, 1, .5)}
 n1, n2, n3 = Noise(11), Noise(23), Noise(37)
 rgb = lambda *c: np.array(c, np.float32)
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -180,14 +180,14 @@ def skin(cv, g, hem, waist, legs):
     lid = step(.3, .8, mask["eyelids"]); base = mix(base, rgb(.20, .04, .05), lid * .5)
 
     teeth = B["tail"]["Jaw"]
-    mouth = np.exp(-(np.linalg.norm((p - [0, teeth[1] + 0.035, teeth[2]]) * [1, .8, .7], axis=1) / .036) ** 2) * 1.05
-    chest = np.exp(-(np.abs(p[:, 0] - .01) / .07) ** 2) * step(.0, .05, p[:, 2]) * step(1.02, 1.5, p[:, 1]) * (1 - step(1.53, 1.56, p[:, 1])) * .62
+    mouth = np.exp(-(np.linalg.norm((p - [0, teeth[1] + 0.035, teeth[2]]) * [1, .8, .7], axis=1) / .036) ** 2) * 1.05 * (1 - .75 * step(teeth[1] + .052, teeth[1] + .068, p[:, 1]))
+    chest = np.exp(-(np.abs(p[:, 0] - .01) / .07) ** 2) * step(.0, .05, p[:, 2]) * step(1.02, 1.5, p[:, 1]) * (1 - step(1.53, 1.56, p[:, 1])) * .50
     hands = step(.40, .50, np.abs(p[:, 0])) * .58
     bl = blood(p, np.maximum.reduce([mouth, chest, hands]))
-    bc = mix(rgb(.085, .008, .009), rgb(.20, .011, .012), step(-.3, .5, n1(p, 30, 2)))
-    base = mix(base, bc, bl * 0.88); rough = rough * (1 - bl) + .40 * bl; h = h + bl * 0.00025; glow = glow * (1 - bl * .8)[:, None]
-    shade = 1 - np.clip(dark, -.25, 1) * 0.62
-    base = base * np.clip(shade, .25, 1.12)[:, None]
+    bc = mix(rgb(.12, .010, .010), rgb(.25, .014, .014), step(-.3, .5, n1(p, 30, 2)))
+    base = mix(base, bc, bl * 0.88); rough = rough * (1 - bl) + (.50 + .12 * fine) * bl; h = h + bl * 0.00025; glow = glow * (1 - bl * .8)[:, None]
+    shade = 1 - np.clip(dark, -.25, 1) * 0.42
+    base = base * np.clip(shade, .4, 1.1)[:, None]
 
     wear = (hem(p) > -0.004) & (waist(p) > -0.004) & legs(p)
     if wear.any():
@@ -263,7 +263,7 @@ def flat(cv, name):
     u0, v0, u1, v1 = (np.array(TILES[name]) * cv.size).astype(int)
     r, c = (x.ravel() for x in np.mgrid[cv.size - v1:cv.size - v0, u0:u1])
     s, t = (c - u0 + .5) / (u1 - u0), 1 - (r - (cv.size - v1) + .5) / (v1 - v0)
-    p = np.stack([s * .12, t * .12, np.full(len(s), {"stump": 3., "bone": 4., "artery": 5., "teeth": 6., "eye": 7., "tongue": 8.}[name])], 1).astype(np.float32)
+    p = np.stack([s * .12, t * .12, np.full(len(s), {"stump": 3., "bone": 4., "artery": 5., "teeth": 6., "eye": 7., "tongue": 8., "wound": 9.}[name])], 1).astype(np.float32)
     cv.pos[r, c] = p; cv.tri[r, c] = cv.count; cv.count += 1
     return (r, c), s, t, p
 
@@ -289,8 +289,11 @@ def inside(cv, g):
     at, s, t, p = flat(cv, "artery")
     c = mix(rgb(.42, .03, .03), rgb(.20, .01, .02), step(-.5, .5, n1(p, 60, 3))); cv.put(at, c, n1(p, 200, 2) * .0002, np.full(len(s), .28))
     at, s, t, p = flat(cv, "teeth")
-    c = mix(rgb(.58, .46, .24), rgb(.26, .15, .07), step(-.2, .6, n1(p, 70, 4))); c = mix(c, rgb(.25, .02, .02), step(.1, .5, n2(p, 40, 3)) * .8)
+    c = mix(rgb(.58, .46, .24), rgb(.26, .15, .07), step(-.2, .6, n1(p, 70, 4))); c = mix(c, rgb(.22, .02, .02), step(.35, .05, t) * .8)
     cv.put(at, c, n1(p, 200, 2) * .0002, np.full(len(s), .3))
+    at, s, t, p = flat(cv, "wound")  # across: along the cut, up: from the bottom of the cut to its lip
+    c, h, ro = meat(p * [.5, 1, 1]); c = mix(rgb(.16, .012, .014), c * 1.9, step(.05, .5, t))
+    c = mix(c, rgb(.66, .47, .24), step(.74, .80, t + .06 * n1(p, 90, 2)) * .85); cv.put(at, c, h * 2, np.full(len(s), .28))
     at, s, t, p = flat(cv, "tongue"); c, h, ro = meat(p); cv.put(at, mix(c, rgb(.16, .05, .07), .6), h * 2, ro)
     at, s, t, p = flat(cv, "eye")
     rad = np.hypot(s - .5, t - .5) * 2; ang = np.arctan2(t - .5, s - .5)

@@ -78,7 +78,9 @@ def human(root):
         bones.append(name); parents.append(b["parent"] or "")
         heads.append(at(b["head"])); tails.append(at(b["tail"]))
         rows += [(int(v), len(bones) - 1, w) for v, w in weights.get(name, [])]
-    jaw = [(int(v), len(bones), w) for v, w in extra["jaw"]]
+    full = json.load(open(data / "rigs/standard/rig.default.json"))
+    under_jaw = lambda n: n == "jaw" or (n and under_jaw(full[n]["parent"]))
+    jaw = [(int(v), len(bones), w) for n in extra if n in full and under_jaw(n) for v, w in extra[n]]  # chin, lower lip, tongue
 
     from PIL import Image
     masks = {f"mask_{n.replace('-', '_')}": np.asarray(Image.open(data / f"textures/mpfb_{n}.jpg").convert("L").resize((1024, 1024)))

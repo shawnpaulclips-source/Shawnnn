@@ -89,8 +89,8 @@ def add_face_bones(B):
         p = B["verts"][idx].astype(float)
         eyes[side] = ((p.min(0) + p.max(0)) / 2, (p.max(0) - p.min(0)).mean() / 2)
         w[idx] = 0; w[idx, k] = 1
-    jm = B["joint"]["jaw"]
     lower = B["verts"][np.unique(B["faces"][B["group"] == 4])]
+    jm = np.array([0, lower[:, 1].max() + 0.028, lower[:, 2].max() - 0.078])  # the hinge, just in front of the ears
     B["bones"] += ["Jaw", "LeftEye", "RightEye"]; B["parents"] += ["Head"] * 3
     B["head"]["Jaw"], B["tail"]["Jaw"] = jm, np.array([0, lower[:, 1].min() - 0.02, lower[:, 2].max()])
     for side in eyes:
@@ -336,12 +336,15 @@ def slit(s, spec, depth=None):
         s.v = np.concatenate([s.v, s.v[line] - out * (wide * depth + 0.0005)[:, None]])
         s.a = {k: np.concatenate([x, x[line]]) for k, x in s.a.items()}
         open_ = np.concatenate([open_, np.zeros((L, 3))])
-        F = []
+        F, U = [], []
         for i in range(L - 1):
             t0, t1, d0, d1, m0, m1 = line[i], line[i + 1], swap[line[i]], swap[line[i + 1]], b2 + i, b2 + i + 1
             quad = [(t0, t1, m1), (t0, m1, m0), (m0, m1, d1), (m0, d1, d0)]
-            F += quad if facing > 0 else [q[::-1] for q in quad]
-        s.f = np.concatenate([s.f, F]); s.uv = np.concatenate([s.uv, paint.tile_uv("stump", rng.uniform(.3, .7, (len(F), 3, 2)))])
+            x0, x1 = (0.1 + 0.8 * k / (L - 1) for k in (i, i + 1))
+            quv = [((x0, .95), (x1, .95), (x1, .05)), ((x0, .95), (x1, .05), (x0, .05)), ((x0, .05), (x1, .05), (x1, .95)), ((x0, .05), (x1, .95), (x0, .95))]
+            U += quv if facing < 0 else [q[::-1] for q in quv]
+            F += quad if facing < 0 else [q[::-1] for q in quad]
+        s.f = np.concatenate([s.f, F]); s.uv = np.concatenate([s.uv, paint.tile_uv("wound", U)])
         s.tag = np.concatenate([s.tag, np.zeros(len(F), int)])
     s.a["open"] = open_
     return s
@@ -413,6 +416,8 @@ def stump(loops, s, cut, shafts, vessels, scale):
         if (np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]).sum(0) @ d) < 0:
             F = F[:, ::-1]
         out.append(Surf(V, F, paint.tile_uv("stump", uv[F]), {"w": W}))
+        if loop is not loops[0][0] and len(loop) < 8:
+            continue  # a sliver beside the main cut only needs closing
         core = w.mean(0, keepdims=True)
 
         def add(x):
@@ -448,6 +453,26 @@ def stump(loops, s, cut, shafts, vessels, scale):
     return res
 
 
+def tooth_row(lo, hi, gum, tip):
+    """Separate crooked teeth along the jaw, some of them snapped."""
+    out = []
+    for a in np.linspace(-76, 76, 14) + rng.normal(0, 1.2, 14):
+        t = np.radians(a)
+        mid = np.array([hi[0] * 0.97 * np.sin(t), 0, lo[2] + (hi[2] - lo[2]) * (np.cos(t) * 0.97)])
+        ahead = unit(np.array([np.sin(t) * 0.8, 0, np.cos(t)])); along = np.cross([0, 1, 0], ahead)
+        wide, deep = 0.0027 + 0.0012 * (abs(a) > 45), 0.0022 + 0.0018 * (abs(a) > 45)
+        length = (tip - gum) * (rng.uniform(0.35, 0.6) if rng.random() < 0.2 else rng.uniform(0.85, 1.05))
+        ring = lambda y, k, lean: [mid + along * (x * wide * k + lean) + ahead * z * deep * k + [0, y, 0] for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        v = np.array(ring(gum, 0.85, 0) + ring(gum + length * 0.6, 1.0, 0) + ring(gum + length, 0.62 if abs(a) < 45 else 0.85, rng.normal(0, 0.0005)))
+        f = [t_ for r in (0, 4) for i in range(4) for t_ in ((r + i, r + (i + 1) % 4, r + 4 + (i + 1) % 4), (r + i, r + 4 + (i + 1) % 4, r + 4 + i))] + [(8, 9, 10), (8, 10, 11)]
+        f = np.array(f)
+        if (np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]) * (v[f].mean(1) - v.mean(0))).sum() < 0:
+            f = f[:, ::-1]
+        u = rng.uniform(0.1, 0.8) + 0.12 * np.tile([0, 1, 1, 0], 3); k = np.repeat([0.1, 0.6, 0.95], 4)
+        out.append(Surf(v, f, paint.tile_uv("teeth", np.stack([u, k], 1)[f])))
+    return out
+
+
 def eyeball(c, r, sx):
     """Eye with a torn optic nerve, and the empty socket behind it."""
     V, F, U = [], [], []
@@ -479,6 +504,60 @@ def eyeball(c, r, sx):
             cf += [(a, b, b + 12), (a, b + 12, a + 12)]
     cu = np.stack([0.5 + cv[:, 0] / R * 0.3, 0.5 + cv[:, 1] / R * 0.3], 1); cf = np.array(cf)
     return merge([eye, nerve]), Surf(cv + c, cf, paint.tile_uv("stump", cu[cf]))
+
+
+def split_inside(inside, cuts, bones):
+    """Cut bones and arteries where the body comes apart, and hand each length to the piece it stays with."""
+    got = {}
+
+    def give(name, v, f, bone):
+        if len(f):
+            s = Surf(v, f, np.zeros((len(f), 3, 2))); w = np.zeros((len(v), len(bones))); w[:, bones.index(bone)] = 1
+            s.a["w"] = w; got.setdefault(name, []).append(s)
+
+    def divide(v, f, names):
+        """Cut by each joint in turn. Returns triangles beyond the cuts, one surface per name, then what is left."""
+        s, out = Surf(v, f, np.zeros((len(f), 3, 2))), []
+        for n in names:
+            side = s.cut(cuts[n][0], lambda p: np.ones(len(p), bool))
+            out.append(s.sub(side > 0)); s = s.sub(side <= 0)
+        return out, s
+    v, f = inside.pop("Bone_Neck")
+    (top,), low = divide(v, f, ["Head"])
+    give("Bone_NeckTop", top.v, top.f, "Head"); inside["Bone_Neck"] = (low.v, low.f)
+    for n in ("Artery_Neck", "Organ_Trachea"):
+        _, low = divide(*inside[n], ["Head"]); inside[n] = (low.v, low.f)
+    for s, _ in SIDES:
+        for kind in ("Bone_", "Artery_"):
+            stay = (lambda a, b: a) if kind == "Bone_" else (lambda a, b: b)
+            for part, near_cut, far_cut, trunk in (
+                    ("UpperArm", "UpperArm", "LowerArm", stay(f"Bone_{s}Shoulder", "Artery_Torso")), ("LowerArm", "LowerArm", "Hand", None),
+                    ("Hand", "Hand", None, None), ("UpperLeg", "UpperLeg", "LowerLeg", stay("Bone_Pelvis", "Artery_Torso")),
+                    ("LowerLeg", None, "Foot", None), ("Foot", "Foot", None, None)):
+                if kind + s + part not in inside:
+                    continue
+                v, f = inside.pop(kind + s + part)
+                if far_cut:
+                    (far,), rest = divide(v, f, [s + far_cut])
+                    give(kind + s + far_cut, far.v, far.f, s + part); v, f = rest.v, rest.f
+                if near_cut:
+                    (own,), back = divide(v, f, [s + near_cut])
+                    up = trunk or {"LowerArm": f"{kind}{s}UpperArm", "Hand": f"{kind}{s}LowerArm", "Foot": f"{kind}{s}LowerLeg"}[part]
+                    give(up, back.v, back.f, s + part); v, f = own.v, own.f
+                give(kind + s + part, v, f, s + part)
+        for d in fit.DIGITS:
+            for seg, bone in (("Metacarpal", "Metacarpal"), ("Proximal", "Proximal"), ("Middle", "Intermediate"), ("Distal", "Distal")):
+                if f"{s}{d}_{seg}" not in inside:
+                    continue
+                v, f = inside.pop(f"{s}{d}_{seg}")
+                if seg == "Metacarpal":
+                    give(f"Bone_{s}Hand", v, f, f"{s}{d}{bone}")
+                elif seg == "Proximal":
+                    (own,), back = divide(v, f, [s + d])
+                    give(f"Bone_{s}{d}", own.v, own.f, f"{s}{d}{bone}"); give(f"Bone_{s}Hand", back.v, back.f, f"{s}{d}{bone}")
+                else:
+                    give(f"Bone_{s}{d}", v, f, f"{s}{d}{bone}")
+    return {n: merge(x) for n, x in got.items()}
 
 
 # ---------------------------------------------------------------- scene
@@ -531,7 +610,7 @@ def centre_origin(o):
     bpy.context.view_layer.update()
 
 
-RIGID = {"Bone_Skull": "Head", "Bone_SkullCap": "Head", "Bone_Jaw": "Jaw", "Organ_Brain": "Head", "Bone_Pelvis": "Hips",
+RIGID = {"Bone_Skull": "Head", "Bone_SkullCap": "Head", "Bone_Jaw": "Jaw", "Organ_Brain": "Head",
          "Bone_Sternum": "UpperChest", "Organ_Heart": "UpperChest", "Organ_LungL": "UpperChest", "Organ_LungR": "UpperChest",
          "Organ_Liver": "Chest", "Organ_Stomach": "Chest"}
 
@@ -552,8 +631,8 @@ def build():
     pits = noise(raw.v, 55, 3)
     raw.v = raw.v + n * (np.minimum(0, pits + 0.25) * 0.0022)[:, None]
     hand = (np.abs(raw.v[:, 0]) > 0.45).astype(float)
-    face = np.clip((raw.v[:, 1] - 1.50) / 0.05, 0, 1) * np.clip((raw.v[:, 2] - 0.03) / 0.05, 0, 1)
-    keep = np.clip(0.25 + 0.75 * face + 0.25 * hand, 0, 1)
+    face = np.clip((raw.v[:, 1] - 1.50) / 0.05, 0, 1) * np.maximum(np.clip((raw.v[:, 2] - 0.03) / 0.05, 0, 1), np.abs(raw.v[:, 0]) > 0.066)
+    keep = np.clip(0.25 + 0.75 * face + 0.4 * hand, 0, 1)
 
     print("skin, clothes and flesh")
     skin = dress(decimate(raw, SKIN_TRIS, keep))
@@ -562,9 +641,21 @@ def build():
     skin.a["n"] = skin.normals()
     flesh = decimate(raw, FLESH_TRIS, 0.3 + 0.3 * hand)
     fn = flesh.normals()
-    thin = np.where(np.abs(flesh.v[:, 0]) > 0.45, 0.0016, np.where(flesh.v[:, 1] > 1.52, 0.0022, np.where(flesh.v[:, 1] < 0.09, 0.002, 0.0042)))
+    thin = np.where(np.abs(flesh.v[:, 0]) > 0.45, 0.0016, np.where(flesh.v[:, 1] > 1.52, 0.0034, np.where(flesh.v[:, 1] < 0.09, 0.002, 0.0042)))
     flesh.a["w"] = transfer(flesh.v, full_v, tri, w)
-    flesh.v = flesh.v - fn * thin[:, None]
+    shell, moved = fit.bvh(skin.v, skin.f), flesh.v - fn * thin[:, None]
+    for d in np.unique(thin):  # both layers were simplified separately, so make sure none of the flesh pokes out
+        m = thin == d
+        moved[m] = fit.keep_under(moved[m], shell, d * 0.9)
+    high = flesh.v[:, 1] > 1.53
+    on = high[flesh.f].all(1)
+    idx = np.flatnonzero(high); back = np.full(len(high), -1); back[idx] = np.arange(len(idx))
+    eye_line = np.array([0, B["joint"]["l-eye"][1], 0.03])
+    moved[high] = fit.shrink_head(moved[high], back[flesh.f[on]], shell, eye_line, 0.0026)
+    body = ~high[flesh.f].any(1)
+    low_idx, inv = np.unique(flesh.f[body], return_inverse=True)
+    moved[low_idx] = fit.keep_under(moved[low_idx], shell, 0.0022, inv.reshape(-1, 3))
+    flesh.v = moved
     flesh.a["n"] = fn
     flesh.uv = paint.tile_uv("flesh", flesh.uv)
 
@@ -587,8 +678,8 @@ def build():
     for name, cut in cuts.items():
         side = next((s for s, _ in SIDES if name.startswith(s)), ""); kind = name[len(side):]
         gone = np.isin(label.astype(str), list(below(name)) + (["Scalp"] if name == "Head" else []))
-        loops = [l for l in skin.rim(gone) if len(l) > 5 and np.linalg.norm(skin.v[l].mean(0) - cut[2]) < 0.09]
-        assert len(loops) == 1, (name, [len(x) for x in loops])
+        loops = sorted((l for l in skin.rim(gone) if len(l) > 2 and np.linalg.norm(skin.v[l].mean(0) - cut[2]) < 0.09), key=len)[::-1]
+        assert loops and len(loops[0]) > 5, (name, [len(x) for x in loops])
         bone = inside[shaft_of[kind].format(side)] if kind in shaft_of else inside[f"{name}_Proximal"]
         pts = crossings(bone, cut[0], cut[2], 0.06)
         two = kind in ("Hand", "Foot")
@@ -602,8 +693,8 @@ def build():
         vessels = [(mid + (x * np.cos(a) + y * np.sin(a)) * r * 0.5, 0.045 * r + 0.0006) for a in ((0.6, 2.4, 4.4) if r > 0.02 else (1.0,))]
         if name == "Head":
             vessels.append((mid + np.array([0, 0, r * 0.45]), 0.0085))  # windpipe
-        caps[f"Cap_{name}"] = stump([(loops[0], 1)], skin, cut, shafts, vessels, 1.0)
-        caps[f"CapEnd_{name}"] = stump([(loops[0][::-1], -1)], skin, cut, shafts, vessels, 1.0)
+        caps[f"Cap_{name}"] = stump([(l, 1) for l in loops], skin, cut, shafts, vessels, 1.0)
+        caps[f"CapEnd_{name}"] = stump([(l[::-1], -1) for l in loops], skin, cut, shafts, vessels, 1.0)
 
     print("slits")
     for p, spec in slits.items():
@@ -622,9 +713,14 @@ def build():
     for g, name in ((3, "Bone_TeethUpper"), (4, "Bone_TeethLower"), (5, "Organ_Tongue")):
         q = B["faces"][B["group"] == g]
         f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-        fu = B["face_uvs"][B["group"] == g]; u = B["uvs"][np.concatenate([fu[:, [0, 1, 2]], fu[:, [0, 2, 3]]])]
-        u = (u - u.min((0, 1))) / (u.max((0, 1)) - u.min((0, 1)))
-        teeth[name] = Surf(full_v, f, paint.tile_uv("teeth" if g < 5 else "tongue", u)).sub(np.ones(len(f), bool))
+        x = Surf(full_v, f, np.zeros((len(f), 3, 2))).sub(np.ones(len(f), bool))
+        lo, hi = x.v.min(0), x.v.max(0)
+        x.uv = paint.tile_uv("tongue", ((x.v - lo) / (hi - lo))[x.f][:, :, [0, 2]])
+        if g < 5:
+            root, tip = (hi[1], lo[1]) if g == 3 else (lo[1], hi[1])
+            x.v[:, 1] = root + (x.v[:, 1] - root) * 0.5  # the strip becomes the gum
+            x = merge([x, *tooth_row(lo, hi, root + (tip - root) * 0.35, tip)])
+        teeth[name] = x
 
     print("rig and objects")
     rig = make_rig(B)
@@ -650,26 +746,29 @@ def build():
         pin_to(add(f"Cap_{side}Eye", cup), rig, "Head")
     for name, s in teeth.items():
         pin_to(add(name, s), rig, "Head" if name == "Bone_TeethUpper" else "Jaw")
-    for side, _ in SIDES:  # one bone mesh per finger
-        for d in fit.DIGITS:
-            segs = [inside.pop(f"{side}{d}_{k}") for k in ("Proximal", "Middle", "Distal") if f"{side}{d}_{k}" in inside]
-            vs, fs, k = [], [], 0
-            for v, f in segs:
-                vs.append(v); fs.append(f + k); k += len(v)
-            inside[f"Bone_{side}{d}"] = (np.concatenate(vs), np.concatenate(fs))
-        v, f = inside[f"Bone_{side}Hand"]; v2, f2 = inside.pop(f"{side}Thumb_Metacarpal")
-        inside[f"Bone_{side}Hand"] = (np.concatenate([v, v2]), np.concatenate([f, f2 + len(v)]))
+    pieces = split_inside(inside, cuts, bones)
+    for name, (v, f) in list(inside.items()):
+        if name in pieces or not (name in RIGID or name.startswith("Rib_")):
+            x = Surf(v, f, np.zeros((len(f), 3, 2)), {"w": transfer(v, full_v, tri, w)})
+            if name == "Bone_Pelvis":
+                x.a["w"][:] = 0; x.a["w"][:, bones.index("Hips")] = 1
+            pieces[name] = merge([x, pieces[name]]) if name in pieces else x
+            del inside[name]
+    shell = fit.bvh(skin.v, skin.f)
+    for name in [f"Bone_{s}{k}" for s, _ in SIDES for k in ("Foot", *fit.DIGITS)]:  # leave out any tip that does not fit inside its toe or finger
+        s = pieces[name]
+        ok = np.ones(len(s.v), bool)
+        for i, p in enumerate(s.v):
+            spot, normal, _, dist = shell.find_nearest(Vector(p))
+            ok[i] = (Vector(p) - spot).dot(normal) < 0
+        pieces[name] = s.sub(ok[s.f].all(1))
+    for name, s in pieces.items():
+        skin_to(add(name, s), rig, s.a["w"], bones); unwrapped.append(name)
     for name, (v, f) in inside.items():
-        s = Surf(v, f, np.zeros((len(f), 3, 2)))
-        o = add(name, s); unwrapped.append(name)
-        digit = name.startswith("Bone_") and any(name.endswith(d) for d in fit.DIGITS)
-        stem = name.split("_", 1)[1]
-        if name in RIGID or name.startswith("Rib_") or (name.startswith("Bone_") and stem in bones and not digit and "Shoulder" not in name and stem != "Neck"):
-            centre_origin(o)
-            pin_to(o, rig, RIGID.get(name, "UpperChest" if name.startswith("Rib_") else stem))
-        else:
-            skin_to(o, rig, transfer(v, full_v, tri, w), bones)
-    return dict(rig=rig, objs=objs, unwrapped=unwrapped, inside=inside, raw=raw, whole=whole, muscles=(muscles, muscle_id), B=B, bones=bones,
+        o = add(name, Surf(v, f, np.zeros((len(f), 3, 2)))); unwrapped.append(name)
+        centre_origin(o); pin_to(o, rig, RIGID.get(name, "UpperChest"))
+    inside.update({n: (s.v, s.f) for n, s in pieces.items()})
+    return dict(rig=rig, objs=objs, unwrapped=unwrapped, inside=inside, raw=raw, whole=whole, parent_part=parent_part, muscles=(muscles, muscle_id), B=B, bones=bones,
                 eyes=eyes, teeth=teeth)
 
 

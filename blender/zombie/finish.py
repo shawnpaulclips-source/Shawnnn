@@ -44,14 +44,16 @@ def pack(objs, names):
         objs[n].data.uv_layers[0].data.foreach_set("uv", (uv * want * k + spots[n] + [u0 + .002, v0 + .002]).astype(np.float32).ravel())
 
 
-def material(name, maps, folder):
+def material(name, maps, folder, shrink=1):
+    if shrink > 1:
+        maps = {k: m.resize((max(m.width // shrink, 128),) * 2) for k, m in maps.items()}
     m = bpy.data.materials.new(name); m.use_nodes = True
     m.use_backface_culling = True
     t, s = m.node_tree, m.node_tree.nodes["Principled BSDF"]
 
     def tex(key, linear):
-        path = folder / f"{name}_{key}.{'png' if key == 'normal' else 'jpg'}"
-        maps[key].save(path, quality=90)
+        path = folder / f"{name}_{key}.jpg"
+        maps[key].save(path, quality=94 if key == 'normal' else 90)
         n = t.nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(str(path))
         if linear:
             n.image.colorspace_settings.name = "Non-Color"
@@ -112,12 +114,13 @@ def run(g, out, quick=False):
         s = b.decimate(full, tris, np.clip(.3 + .7 * (full.v[:, 1] > 1.5), 0, 1))
         from scipy.spatial import cKDTree
         d, i = cKDTree(full.v).query(s.v, k=3); wt = 1 / (d + 1e-5); wt /= wt.sum(1, keepdims=True)
-        o = b.to_object(f"Zombie_LOD{level}", s); o.data.materials.append(ms)
+        o = b.to_object(f"Zombie_LOD{level}", s); o.data.materials.append(material(f"Zombie_Skin_LOD{level}", skin, tex, 2 ** level))
         b.skin_to(o, rig, (full.a["w"][i] * wt[..., None]).sum(1), g["bones"])
         export(out / f"zombie_lod{level}.glb", [rig, o])
         bpy.data.objects.remove(o)
     tri = {n: sum(len(p.vertices) - 2 for p in o.data.polygons) for n, o in objs.items()}
-    (out / "parts.json").write_text(json.dumps({"triangles": tri}, indent=1))
+    parents = {f"Part_{k}": f"Part_{v}" for k, v in g["parent_part"].items()}
+    (out / "parts.json").write_text(json.dumps({"comes_off": parents, "panel_in": {"Part_Chest": "Part_Torso", "Part_Belly": "Part_Torso", "Part_Scalp": "Part_Head"}, "triangles": tri}, indent=1))
     bpy.ops.wm.save_as_mainfile(filepath=str(tex / "zombie.blend"))
     grp = {}
     for n, x in tri.items():

@@ -175,7 +175,7 @@ def warp_maps(A, B):
                 a2, b2 = H[f"{side}{d}{seg}"], B["tail"][f"{side}{d}{seg}"]
                 if seg == "Distal":
                     b2 = a2 + (b2 - a2) * 0.82
-                maps[f"{side}{d}_{src_seg}"] = lambda p, q=(a, b, across_s, a2, b2, across_d, 0.8): _segment(p, *q)
+                maps[f"{side}{d}_{src_seg}"] = lambda p, q=(a, b, across_s, a2, b2, across_d, 0.62 if d == "Thumb" else 0.75): _segment(p, *q)
         fem, tib, foot = (A[f"Bone_{side}{n}"][0] for n in ("UpperLeg", "LowerLeg", "Foot"))
         hp = fem[(fem[:, 1] > fem[:, 1].max() - 0.045) & (np.abs(fem[:, 0]) < np.abs(fem[:, 0]).min() + 0.045)].mean(0)
         kn = fem[fem[:, 1] < fem[:, 1].min() + 0.03].mean(0)
@@ -210,15 +210,53 @@ def region(name):
     return part if part.startswith(("Left", "Right")) else "Torso"
 
 
-def keep_under(v, tree, depth):
-    """Push points that are closer than depth to the skin, or outside it, back inside."""
+def keep_under(v, tree, depth, f=None):
+    """Push points that are closer than depth to the skin, or outside it, back inside. With f, also keep the middle of each face in."""
+    out = v.copy()
+
+    def push(p, d):
+        spot, normal, _, dist = tree.find_nearest(Vector(p))
+        inside = dist if (Vector(p) - spot).dot(normal) < 0 else -dist
+        return np.array(spot - normal * d) - p if inside < d else None
+    for i, p in enumerate(v):
+        move = push(p, depth)
+        if move is not None:
+            out[i] = p + move
+    if f is not None:
+        spots = [(1, 1, 1), (1, 1, 0), (0, 1, 1), (1, 0, 1)]
+        for _ in range(8):
+            shift, hits = np.zeros_like(out), np.zeros(len(out))
+            for t in f:
+                for k in spots:
+                    k = np.array(k) / sum(k)
+                    move = push(k @ out[t], depth * 0.6)
+                    if move is not None:
+                        shift[t] += move * 1.3; hits[t] += 1
+            if not hits.any():
+                break
+            out += shift / np.maximum(hits, 1)[:, None]
+    return out
+
+
+def shrink_head(v, f, tree, c, depth):
+    """Draw skull points straight in toward the middle of the head until skin covers them. Lips, lids and nostrils cannot fold it."""
+    def limit(p):
+        d = p - c; r = np.linalg.norm(d); d = d / r
+        hit = tree.ray_cast(Vector(c + d * 0.4), Vector(-d), 0.4)
+        return (0.4 - hit[3] - depth) / r if hit[0] is not None else 9
     out = v.copy()
     for i, p in enumerate(v):
-        spot, normal, _, dist = tree.find_nearest(Vector(p))
-        signed = (Vector(p) - spot).dot(normal)
-        inside = dist if signed < 0 else -dist
-        if inside < depth:
-            out[i] = np.array(spot - normal * depth)
+        out[i] = c + (p - c) * min(1, max(limit(p), 0.3))
+    for _ in range(6):
+        scale = np.ones(len(out))
+        for t in f:
+            for k in ((1, 1, 1), (1, 1, 0), (0, 1, 1), (1, 0, 1)):
+                q = limit(np.array(k) / sum(k) @ out[t])
+                if q < 1:
+                    scale[t] = np.minimum(scale[t], max(q, 0.93))
+        if scale.min() == 1:
+            break
+        out = c + (out - c) * scale[:, None]
     return out
 
 
@@ -230,7 +268,8 @@ def mouth_lining(B, skin, teeth):
         c = v[f].mean(0)
         if abs(c[1] - teeth[:, 1].mean()) < 0.05 and c[2] > teeth[:, 2].min() - 0.05 and c[2] < teeth[:, 2].max() + 0.004:
             n = _unit(np.cross(v[f[2]] - v[f[0]], v[f[3]] - v[f[1]]))
-            out[i] = _reach(tree, c + n * 1e-4, n, 0.08) is not None
+            deep = c[2] < teeth[:, 2].max() - 0.03
+            out[i] = (deep or n[2] < 0.1) and _reach(tree, c + n * 1e-4, n, 0.08) is not None
     return out
 
 
@@ -241,12 +280,19 @@ def fitted(B):
     teeth = B["verts"][np.unique(B["faces"][np.isin(B["group"], (3, 4))])]
     mouth = mouth_lining(B, skin, teeth)
     tree = bvh(B["verts"].astype(float), skin[~mouth])  # the lining of the mouth is not the outside of the head
-    out = {}
+    out, centre = {}, np.array([0, B["joint"]["l-eye"][1], 0.03])
     for name, (v, f) in A.items():
         if name == "Skin":
             continue
         depth = 0.0035 if "_Distal" in name or "Foot" in name or "Hand" in name else 0.006 if name.startswith(("Bone", "Rib", "Left", "Right")) else 0.012
-        out[name] = (keep_under(maps[region(name)](v), tree, depth), f)
+        if name.startswith("Bone") and ("Shoulder" in name or "Sternum" in name):
+            depth = 0.010
+        p = maps[region(name)](v)
+        if name in ("Bone_Skull", "Bone_SkullCap", "Bone_Jaw"):
+            out[name] = (shrink_head(p, f, tree, centre, 0.0095), f)
+            continue
+        soft = any(k in name for k in ("Sternum", "Shoulder", "Foot", "Hand")) and name.startswith("Bone")
+        out[name] = (keep_under(p, tree, depth, f if soft else None), f)
     # Muscles: give each point to the limb whose bone it is nearest in the source body.
     from scipy.spatial import cKDTree
     limb = ["Head", "Neck", "Torso"] + [s + n for s in ("Left", "Right") for n in ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot")]
