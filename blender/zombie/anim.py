@@ -38,7 +38,7 @@ def arc(a, b):
 # Resting targets, in metres and degrees. Hands are measured from the shoulder in the chest's own frame, feet from the floor.
 BASE = dict(hips=(0, -0.045, 0), turn=(4, 0, 0), spine=(7, 0, 0), chest=(9, 0, 0), neck=(6, 0, 0), head=(-8, 0, 0), jaw=8,
             lhand=(0.06, -0.42, 0.10), rhand=(0.06, -0.42, 0.10), lelbow=(0.5, -0.2, -1), relbow=(0.5, -0.2, -1), lcurl=28, rcurl=28, lwrist=10, rwrist=10,
-            lfoot=(0, 0, 0), rfoot=(0, 0, 0), lpitch=0, rpitch=0, lknee=(0.12, 0, 1), rknee=(0.12, 0, 1), lshrug=0, rshrug=0, ltoe=0, rtoe=0)
+            lfoot=(0, 0, 0), rfoot=(0, 0, 0), lpitch=0, rpitch=0, lknee=(0.12, 0, 1), rknee=(0.12, 0, 1), lshrug=0, rshrug=0, ltoe=0, rtoe=0, lflat=0, rflat=0)
 
 
 class Body:
@@ -50,12 +50,18 @@ class Body:
             self.rest[b.name] = C.T @ np.array(b.matrix_local.to_3x3())
             self.pos[b.name] = C.T @ np.array(b.head_local); self.tip[b.name] = C.T @ np.array(b.tail_local)
             self.parent[b.name] = b.parent.name if b.parent else None
-        self.palm = {}
+        self.palm, self.hand_frame = {}, {}
         for s, x in SIDE.items():
             across = self.pos[s + "LittleProximal"] - self.pos[s + "IndexProximal"]
             along = self.pos[s + "MiddleIntermediate"] - self.pos[s + "MiddleProximal"]
             normal = unit(np.cross(across, along)); normal = normal if normal @ [-x, -0.6, 0] > 0 else -normal
             self.palm[s] = unit(np.cross(along, normal))
+            self.hand_frame[s] = self.frame(along, normal)
+
+    @staticmethod
+    def frame(along, normal):
+        a = unit(along); n = unit(normal - a * (a @ normal))
+        return np.stack([a, n, np.cross(a, n)], 1)
 
     def solve(self, p):
         """Target dict -> (model-space turn per bone, hips shift, worst unreachable distance)."""
@@ -74,13 +80,24 @@ class Body:
         local("Chest", rot(*half)); local("UpperChest", rot(*half)); local("Neck", rot(*p["neck"])); local("Head", rot(*p["head"]))
         local("Jaw", rot(p["jaw"])); look = p.get("eyes", (0, 0)); local("LeftEye", rot(*look)); local("RightEye", rot(*look))
 
-        def limb(a, b, e, target, pole):
+        def limb(a, b, e, target, pole, floor):
             nonlocal miss
             l1, l2 = np.linalg.norm(self.pos[b] - self.pos[a]), np.linalg.norm(self.pos[e] - self.pos[b])
             d = target - P[a]; far = np.linalg.norm(d); reach = min(max(far, abs(l1 - l2) + 0.02), (l1 + l2) * 0.998)
             miss = max(miss, far - reach); d = unit(d)
             k = (l1 * l1 - l2 * l2 + reach * reach) / (2 * reach); h = math.sqrt(max(l1 * l1 - k * k, 0))
             side = unit(np.asarray(pole, float) - d * (d @ np.asarray(pole, float)))
+            for deg in (0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90, 120, -120, 150, -150, 180):  # never push a knee or elbow through the floor
+                turned = axis_angle(d, math.radians(deg)) @ side
+                if (P[a] + d * k + turned * h)[1] >= floor:
+                    break
+            if deg:  # settle exactly at the floor instead of jumping between steps
+                lo, hi = 0.0, float(deg)
+                for _ in range(12):
+                    m_ = (lo + hi) / 2; ok = (P[a] + d * k + axis_angle(d, math.radians(m_)) @ side * h)[1] >= floor
+                    lo, hi = (lo, m_) if ok else (m_, hi)
+                turned = axis_angle(d, math.radians(hi)) @ side
+            side = turned
             mid = P[a] + d * k + side * h; end = P[a] + d * reach
             G[a] = arc(G[a] @ (self.pos[b] - self.pos[a]), mid - P[a]) @ G[a]
             place(b, G[a]); G[b] = arc(G[b] @ (self.pos[e] - self.pos[b]), end - P[b]) @ G[b]
@@ -92,18 +109,43 @@ class Body:
             aim = p.get(k + "at")  # a fixed spot in the world instead of a chest-relative one
             target = np.array(aim, float) if aim is not None else P[s + "UpperArm"] + chest @ (np.array(p[k + "hand"], float) * m)
             pole = np.array(p[k + "elbow"], float) * m
-            limb(s + "UpperArm", s + "LowerArm", s + "Hand", target, pole if aim is not None else chest @ pole)
-            bend = lambda deg: axis_angle(self.palm[s], math.radians(deg))
-            local(s + "Hand", bend(p[k + "wrist"]))
-            for f, scale in (("Index", .85), ("Middle", 1), ("Ring", 1.08), ("Little", 1.15)):
-                for j, q in (("Proximal", .8), ("Intermediate", 1.1), ("Distal", .7)):
-                    local(s + f + j, bend(p[k + "curl"] * scale * q))
-            for j, q in (("Metacarpal", .15), ("Proximal", .35), ("Distal", .5)):
-                local(s + "Thumb" + j, bend(p[k + "curl"] * q))
+            fingers = [s + f + j for f in ("Index", "Middle", "Ring", "Little", "Thumb") for j in ("Proximal", "Distal")]
+            for again in range(5):  # lift the wrist until every finger clears the floor
+                before = miss; local(s + "UpperArm", np.eye(3))
+                limb(s + "UpperArm", s + "LowerArm", s + "Hand", target, pole if aim is not None else chest @ pole, 0.035)
+                bend = lambda deg: axis_angle(self.palm[s], math.radians(deg))
+                local(s + "Hand", bend(p[k + "wrist"]))
+                if p[k + "flat"] > 0:  # palm down on the floor
+                    want = self.frame(np.array([x * 0.25, -0.05, 1]), np.array([0, -1, 0])) @ self.hand_frame[s].T
+                    d = want @ G[s + "Hand"].T; ang = math.acos(min(max((np.trace(d) - 1) / 2, -1), 1))
+                    if ang > 1e-4:
+                        ax = np.array([d[2, 1] - d[1, 2], d[0, 2] - d[2, 0], d[1, 0] - d[0, 1]])
+                        G[s + "Hand"] = axis_angle(ax, ang * p[k + "flat"]) @ G[s + "Hand"]
+                for f, scale in (("Index", .85), ("Middle", 1), ("Ring", 1.08), ("Little", 1.15)):
+                    for j, q in (("Proximal", .8), ("Intermediate", 1.1), ("Distal", .7)):
+                        local(s + f + j, bend(p[k + "curl"] * scale * q))
+                for j, q in (("Metacarpal", .15), ("Proximal", .35), ("Distal", .5)):
+                    local(s + "Thumb" + j, bend(p[k + "curl"] * q))
+                low = min((P[f] + G[f] @ (self.tip[f] - self.pos[f]))[1] for f in fingers)
+                if low > 0.002 or again == 4:
+                    break
+                target = target + np.array([0, 0.006 - low, 0]); miss = before
             local(s + "UpperLeg", np.eye(3))
             foot = self.pos[s + "Foot"] + np.array(p[k + "foot"], float) * m
-            limb(s + "UpperLeg", s + "LowerLeg", s + "Foot", foot, np.array(p[k + "knee"], float) * m)
-            place(s + "Foot", rot(p[k + "pitch"], x * p.get(k + "out", 8))); local(s + "Toes", rot(p[k + "toe"]))
+            for _ in range(6):  # lift the ankle until the ball and toes clear the floor
+                local(s + "UpperLeg", np.eye(3)); before = miss
+                limb(s + "UpperLeg", s + "LowerLeg", s + "Foot", foot, np.array(p[k + "knee"], float) * m, 0.055)
+                place(s + "Foot", rot(p[k + "pitch"], x * p.get(k + "out", 8))); local(s + "Toes", rot(p[k + "toe"]))
+                ball, toe = P[s + "Toes"][1], (P[s + "Toes"] + G[s + "Toes"] @ (self.tip[s + "Toes"] - self.pos[s + "Toes"]))[1]
+                if ball < 0.008:
+                    foot[1] += 0.009 - ball; miss = before
+                else:
+                    flat = G[s + "Toes"]
+                    for deg in sorted(range(-95, 96, 5), key=abs):  # smallest toe bend that clears it
+                        G[s + "Toes"] = flat @ rot(deg)
+                        if (P[s + "Toes"] + G[s + "Toes"] @ (self.tip[s + "Toes"] - self.pos[s + "Toes"]))[1] >= 0.004:
+                            break
+                    break
         return G, P, miss
 
     def key(self, frame, G, P):
@@ -201,9 +243,9 @@ def clips():
         p["hips"] = (0.035 * sin(u), -0.80 + .012 * sin(2 * u), -.42); p["turn"] = (84, 9 * sin(u + .1), 7 * sin(u)); p["spine"] = (-12, 6 * sin(u), 0); p["chest"] = (-24, 8 * sin(u), 0)
         for s, off in (("l", 0), ("r", .5)):
             ph = (u + off) % 1; hold = .6; L = speed * sec * hold
-            z = .48 - L * ph / hold if ph < hold else .48 - L + L * ease((ph - hold) / (1 - hold))
+            z = .35 - L * ph / hold if ph < hold else .35 - L + L * ease((ph - hold) / (1 - hold))
             y = .035 if ph < hold else .035 + .10 * math.sin(math.pi * (ph - hold) / (1 - hold))
-            p[s + "at"] = ((1 if s == "l" else -1) * (.20 + .05 * math.sin(math.pi * ph)), y, z); p[s + "curl"] = 34 if ph < hold else 12; p[s + "elbow"] = (1, .45, -.3); p[s + "wrist"] = -25
+            p[s + "at"] = ((1 if s == "l" else -1) * (.20 + .05 * math.sin(math.pi * ph)), y, z); p[s + "curl"] = 34 if ph < hold else 12; p[s + "elbow"] = (1, .45, -.3); p[s + "wrist"] = -10; p[s + "flat"] = 1.0 if ph < hold else 1 - .5 * math.sin(math.pi * (ph - hold) / (1 - hold))
         p["head"] = (-28 + 5 * sin(2 * u), 9 * sin(u + .2), 9 * sin(u)); p["jaw"] = 20 + 7 * sin(2 * u)
         p["lfoot"], p["rfoot"] = (-.06, .02, -1.24 + .03 * sin(u)), (-.05, .02, -1.24 - .03 * sin(u))
         return p
@@ -218,12 +260,12 @@ def clips():
     once("Rise", [
         (0.0, {**p0, "jaw": 12, "head": (-4, 48, 10), "chest": (-4, 0, 0)}),
         (0.5, {"head": (-30, 20, 14), "jaw": 24, "lat": (.27, .03, .22), "rat": (-.25, .03, .18), "lelbow": (.8, 1, -.5), "relbow": (.8, 1, -.5)}),
-        (1.15, {"hips": (0, -.66, -.42), "turn": (68, 0, 0), "spine": (-6, 0, 4), "chest": (-14, 0, 6), "head": (-34, 4, -8), "lwrist": -60, "rwrist": -60,
-                "lfoot": (-.04, .03, -.92), "rfoot": (-.05, .03, -.98), "lknee": (.2, -1, .6), "rknee": (.2, -1, .6), "lpitch": 78, "rpitch": 80}),
-        (1.8, {"hips": (.03, -.44, -.32), "turn": (62, -6, 0), "spine": (14, 0, 0), "chest": (6, 0, 0), "head": (-30, -6, 12), "rfoot": (-.03, .02, .02), "rpitch": 4, "rknee": (.3, .5, 1),
-               "lfoot": (-.03, .06, -.62), "lpitch": 62, "lknee": (.1, -.6, 1), "lat": (.24, .04, .30), "rat": (-.27, .10, .28)}),
+        (1.15, {"hips": (0, -.60, -.42), "turn": (86, 0, 0), "spine": (-6, 0, 4), "chest": (-14, 0, 6), "head": (-34, 4, -8), 
+                "lat": (.24, .035, .12), "rat": (-.24, .035, .10), "lfoot": (-.04, .03, -.68), "rfoot": (-.05, .03, -.72), "lknee": (.1, -.6, 1), "rknee": (.1, -.6, 1), "lpitch": 78, "rpitch": 80}),
+        (1.8, {"hips": (.03, -.50, -.32), "turn": (76, -6, 0), "spine": (10, 0, 0), "chest": (4, 0, 0), "head": (-30, -6, 12), "rfoot": (-.03, .02, .02), "rpitch": 4, "rknee": (.3, .5, 1),
+               "lfoot": (-.03, .06, -.62), "lpitch": 62, "lknee": (.1, -.6, 1), "lat": (.24, .04, .20), "rat": (-.27, .12, .20)}),
         (2.45, {"hips": (.01, -.26, -.10), "turn": (40, 5, -5), "spine": (20, 0, 6), "chest": (14, 0, 0), "head": (-22, 10, 18), "lat": (.27, .48, .30), "rat": (-.27, .52, .24),
-                "lfoot": (-.04, .05, -.22), "lpitch": 28, "lknee": (.15, 0, 1), "rknee": (.15, 0, 1), "rfoot": (-.02, 0, .07), "rpitch": 0, "lwrist": 5, "rwrist": 5, "jaw": 14}),
+                "lfoot": (-.04, .05, -.22), "lpitch": 28, "lknee": (.15, 0, 1), "rknee": (.15, 0, 1), "rfoot": (-.02, 0, .07), "rpitch": 0, "lflat": 0, "rflat": 0, "jaw": 14}),
         (3.0, {"hips": (-.02, -.10, .02), "turn": (14, -3, 4), "spine": (16, 0, -4), "chest": (16, 0, 0), "head": (-12, -8, -6), "lfoot": (-.03, .0, -.06), "lpitch": 0, "lat": (.30, .80, .24), "rat": (-.32, .82, .24), "jaw": 26}),
         (3.5, {"hips": (0, -.05, .0), "turn": (5, 0, 0), "spine": (9, 0, 0), "chest": (11, 1, 0), "neck": (7, 0, 0), "head": (-3, 0, 12), "lat": (.27, .94, .16), "rat": (-.28, .96, .20), "jaw": 9})])
 
@@ -231,20 +273,20 @@ def clips():
     once("Attack_Right", [
         (0, ready),
         (.36, {"hips": (-.03, -.06, -.05), "turn": (0, -18, 0), "spine": (2, -10, 0), "chest": (-2, -24, 0), "rhand": (.20, .26, -.06), "relbow": (1, .2, -.8), "rcurl": 16, "rwrist": -30, "lhand": (.02, -.16, .36), "head": (-6, 26, -6), "jaw": 18}),
-        (.56, {"hips": (.02, -.10, .11), "turn": (14, 12, 0), "spine": (12, 10, 0), "chest": (14, 24, 0), "rhand": (-.16, -.02, .44), "relbow": (1, .1, 0), "rcurl": 30, "rwrist": 25, "lhand": (.16, -.34, .02), "rfoot": (-.02, 0, .24), "head": (-16, -18, 0), "jaw": 32}),
-        (.74, {"rhand": (-.30, -.32, .22), "chest": (20, 30, 0), "head": (-14, -20, 6), "hips": (.03, -.11, .12)}),
+        (.56, {"hips": (.02, -.10, .11), "turn": (9, 12, 0), "spine": (7, 10, 0), "chest": (8, 24, 0), "rhand": (-.12, .02, .46), "relbow": (1, .1, 0), "rcurl": 30, "rwrist": 25, "lhand": (.16, -.34, .02), "rfoot": (-.02, 0, .24), "head": (-16, -18, 0), "jaw": 32}),
+        (.74, {"rhand": (-.30, -.32, .22), "chest": (12, 30, 0), "head": (-14, -20, 6), "hips": (.03, -.11, .12)}),
         (1.3, {**BASE, **ready})], lands=0.54)
     once("Attack_Both", [
         (0, ready),
         (.40, {"hips": (0, -.08, -.07), "turn": (-2, 0, 0), "spine": (-4, 0, 0), "chest": (-12, 0, 0), "lhand": (.14, .30, .04), "rhand": (.14, .32, .02), "lelbow": (1, .1, -.5), "relbow": (1, .1, -.5), "lcurl": 12, "rcurl": 12, "lwrist": -30, "rwrist": -30, "head": (6, 0, 0), "jaw": 30}),
-        (.62, {"hips": (0, -.13, .16), "turn": (18, 0, 0), "spine": (16, 0, 0), "chest": (18, 0, 0), "lhand": (-.05, -.02, .46), "rhand": (-.05, .00, .46), "lcurl": 24, "rcurl": 24, "lwrist": 5, "rwrist": 5, "lfoot": (-.02, 0, .25), "head": (-26, 0, 0), "jaw": 34}),
+        (.62, {"hips": (0, -.13, .16), "turn": (11, 0, 0), "spine": (9, 0, 0), "chest": (10, 0, 0), "lhand": (-.05, .02, .47), "rhand": (-.05, .03, .47), "lcurl": 24, "rcurl": 24, "lwrist": 5, "rwrist": 5, "lfoot": (-.02, 0, .25), "head": (-26, 0, 0), "jaw": 34}),
         (.85, {"lhand": (-.07, -.10, .30), "rhand": (-.07, -.08, .30), "lcurl": 58, "rcurl": 58, "hips": (0, -.13, .12)}),
         (1.5, {**BASE, **ready})], lands=0.60)
     hold = {"lhand": (-.06, -.02, .38), "rhand": (-.06, -.02, .38), "lelbow": (1, -.3, -.3), "relbow": (1, -.3, -.3), "lcurl": 50, "rcurl": 50}
     once("Bite", [
         (0, {**ready, **hold}), (.42, {"hips": (0, -.07, -.03), "chest": (-4, 0, 0), "neck": (-10, 0, 0), "head": (-26, 8, 14), "jaw": 40}),
-        (.66, {"hips": (0, -.11, .13), "turn": (14, 0, 0), "spine": (14, 0, 0), "chest": (16, 0, 0), "neck": (22, 0, 0), "head": (-2, 0, 18), "jaw": 34, "lhand": (-.05, -.06, .24), "rhand": (-.05, -.06, .24)}),
-        (.74, {"jaw": -4}), (.92, {"head": (4, 22, 16)}), (1.08, {"head": (2, -22, 20)}), (1.24, {"head": (6, 18, 14)}),
+        (.66, {"hips": (0, -.11, .13), "turn": (12, 0, 0), "spine": (10, 0, 0), "chest": (10, 0, 0), "neck": (20, 0, 0), "head": (-22, 0, 18), "jaw": 34, "lhand": (-.05, -.06, .24), "rhand": (-.05, -.06, .24)}),
+        (.74, {"jaw": -4}), (.92, {"head": (-14, 22, 16)}), (1.08, {"head": (-16, -22, 20)}), (1.24, {"head": (-12, 18, 14)}),
         (1.45, {"neck": (-8, 0, 0), "head": (-24, -14, 4), "chest": (4, 0, 0), "jaw": 12}), (1.9, {**BASE, **ready})], lands=0.72)
     smash = {"lhand": (.0, .36, .10), "rhand": (.0, .36, .10)}
     once("Attack_Tool", [  # overhead swing with something in the right hand
@@ -279,13 +321,13 @@ def clips():
                         (.78, {"hips": (0, -.81, -.52), "turn": (-84, 0, 0), "spine": (0, 0, 0), "chest": (2, 0, 0), "neck": (0, 0, 0), "head": (-4, 0, 0), "lfoot": (.02, .02, .28), "rfoot": (.0, .02, .24), "lpitch": -50, "rpitch": -44, "lhand": (.30, -.12, .04), "rhand": (.32, .02, .04), "lknee": (.3, 1, .3), "rknee": (.3, 1, .3)}),
                         (.88, {"hips": (0, -.795, -.52), "head": (8, 0, 0)}), (1.1, {"hips": (0, -.81, -.52), "turn": (-87, 0, 0), "head": (-2, 34, 0), "jaw": 20}), (1.4, {"lcurl": 40, "rcurl": 44})])
     base = crawl(0.0)
-    once("Floor_Reach", [(0, base), (.35, {"rat": (-.22, .16, .30), "chest": (-34, -10, 0), "head": (-36, 0, 0), "rcurl": 8, "jaw": 26}), (.58, {"rat": (-.08, .08, .63), "chest": (-26, 16, 0), "rwrist": -5, "jaw": 34}),
-                         (.72, {"rcurl": 74}), (1.15, {"rat": (-.10, .09, .46), "head": (-24, 6, 10)}), (1.6, base)], lands=0.66)
+    once("Floor_Reach", [(0, base), (.35, {"rat": (-.22, .16, .28), "rflat": .3, "chest": (-34, -10, 0), "head": (-36, 0, 0), "rcurl": 8, "jaw": 26}), (.58, {"rat": (-.14, .08, .34), "chest": (-26, 16, 0), "rwrist": -5, "jaw": 34}),
+                         (.72, {"rcurl": 74}), (1.15, {"rat": (-.15, .09, .24), "head": (-24, 6, 10)}), (1.6, base)], lands=0.66)
 
     def eat(t):
         u = t / 2.4; dig = .5 + .5 * sin(u * 2); tug = twitch(u, .55, .07)
         return dict(hips=(0, -.47, -.05), turn=(26, 0, 0), spine=(24, 3 * sin(u), 0), chest=(22 - 10 * tug, 4 * sin(u * 2), 0), neck=(14, 0, 0), head=(6 - 24 * tug, 10 * sin(u), 8 * sin(u * 2)), jaw=8 + 20 * abs(math.sin(2 * math.pi * 3 * u)),
-                    lfoot=(-.02, .05, -.34), rfoot=(-.02, .05, -.34), lpitch=66, rpitch=66, lat=(.12, .16 + .08 * dig + .18 * tug, .44 - .1 * tug), rat=(-.12, .16 + .08 * (1 - dig) + .18 * tug, .44 - .1 * tug), lelbow=(1, .2, -.4), relbow=(1, .2, -.4), lcurl=35 + 30 * dig, rcurl=65 - 30 * dig)
+                    lfoot=(-.02, .05, -.34), rfoot=(-.02, .05, -.34), lpitch=66, rpitch=66, lat=(.12, .16 + .08 * dig + .18 * tug, .37 - .1 * tug), rat=(-.12, .16 + .08 * (1 - dig) + .18 * tug, .37 - .1 * tug), lelbow=(1, .2, -.4), relbow=(1, .2, -.4), lcurl=35 + 30 * dig, rcurl=65 - 30 * dig)
     add("Eat", 2.4, eat, loop=True)
     return out
 
@@ -293,13 +335,14 @@ def clips():
 def prone(_):
     """Face down on the floor."""
     return dict(hips=(0, -.80, -.42), turn=(88, 0, 0), spine=(-2, 0, 0), chest=(-4, 0, 0), neck=(-4, 0, 0), head=(-6, 46, 0), jaw=12,
-                lat=(.34, .035, .22), rat=(-.33, .035, .34), lelbow=(1, .5, -.2), relbow=(1, .5, -.2), lcurl=30, rcurl=30, lwrist=-10, rwrist=-10,
+                lat=(.34, .035, .22), rat=(-.33, .035, .34), lelbow=(1, .5, -.2), relbow=(1, .5, -.2), lcurl=16, rcurl=16, lwrist=0, rwrist=0, lflat=1, rflat=1,
                 lfoot=(-.05, .02, -1.26), rfoot=(-.03, .02, -1.25), lpitch=150, rpitch=146, lknee=(.2, -1, 0), rknee=(.2, -1, 0))
 
 
 def make(rig):
     """Bake every clip onto the rig. Returns the facts a game needs about each."""
     body, facts = Body(rig), {}
+    bpy.context.scene.render.fps = FPS
     rig.animation_data_create()
     for name, (sec, loop, fn, extra) in clips().items():
         act = bpy.data.actions.new(name); act.use_fake_user = True

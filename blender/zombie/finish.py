@@ -6,6 +6,7 @@ import time
 import bpy
 import numpy as np
 
+import anim
 import make as b
 import kit
 import paint
@@ -66,13 +67,15 @@ def material(name, maps, folder, shrink=1):
     return m
 
 
-def export(path, objs):
+def export(path, objs, moves=False):
     for o in bpy.context.selected_objects:
         o.select_set(False)
     for o in objs:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True, export_apply=False, export_image_format="AUTO",
-                              export_morph_normal=False, export_animations=False, export_def_bones=False, export_all_influences=False)
+                              export_morph_normal=False, export_def_bones=False, export_all_influences=False, export_animations=moves,
+                              export_animation_mode="ACTIONS", export_morph_animation=False, export_optimize_animation_size=True,
+                              export_optimize_animation_keep_anim_armature=False, export_force_sampling=True)
 
 
 def run(g, out, quick=False):
@@ -99,7 +102,8 @@ def run(g, out, quick=False):
     for n, o in objs.items():
         o.data.materials.append(ms if n.startswith("Part_") else mi)
     print(f"export {time.time() - t0:.0f}s")
-    export(out / "zombie.glb", [rig, *objs.values()])
+    clips = {n: {k: v for k, v in f.items() if k[0] != "_"} for n, f in anim.make(rig).items()}
+    export(out / "zombie.glb", [rig, *objs.values()], moves=True)
 
     # Distance versions: one mesh, one material.
     B, w_src = g["B"], g["whole"]
@@ -120,7 +124,7 @@ def run(g, out, quick=False):
         bpy.data.objects.remove(o)
     tri = {n: sum(len(p.vertices) - 2 for p in o.data.polygons) for n, o in objs.items()}
     parents = {f"Part_{k}": f"Part_{v}" for k, v in g["parent_part"].items()}
-    (out / "parts.json").write_text(json.dumps({"comes_off": parents, "panel_in": {"Part_Chest": "Part_Torso", "Part_Belly": "Part_Torso", "Part_Scalp": "Part_Head"}, "triangles": tri}, indent=1))
+    (out / "parts.json").write_text(json.dumps({"comes_off": parents, "panel_in": {"Part_Chest": "Part_Torso", "Part_Belly": "Part_Torso", "Part_Scalp": "Part_Head"}, "clips": clips, "triangles": tri}, indent=1))
     bpy.ops.wm.save_as_mainfile(filepath=str(tex / "zombie.blend"))
     grp = {}
     for n, x in tri.items():
