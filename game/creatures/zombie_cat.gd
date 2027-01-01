@@ -53,6 +53,11 @@ func _think(dt: float) -> void:
 	want[&"ears_back"] = move_toward(want[&"ears_back"], 1.0 if mode in [Mode.STALK, Mode.CLING] else 0.0, dt)
 	match mode:
 		Mode.WATCH:
+			if far > 4.5 and _roof_ahead(p.global_position):
+				# Keeps pace with you along the rooftops.
+				want[&"sit"] = 0.0
+				travel(p.global_position, 2.2, 3.5, dt)
+				return
 			halt(dt)
 			face(eye, dt * 0.4)
 			want[&"sit"] = 1.0
@@ -109,9 +114,16 @@ func _think(dt: float) -> void:
 				_set_mode(Mode.WATCH)
 
 
+## Something to stand on one step further toward you, at this height.
+func _roof_ahead(goal: Vector3) -> bool:
+	var step := ((goal - global_position) * Vector3(1, 0, 1)).normalized() * 0.35
+	var from := global_position + step + Vector3(0, 0.3, 0)
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -0.6, 0), 1)).is_empty()
+
+
 func _perch(p: Player) -> Vector3:
 	var b := p.camera.global_basis
-	return p.camera.global_position + Vector3(b.x.x, 0, b.x.z).normalized() * 0.17 * _side + Vector3(0, -0.20, 0) - Vector3(b.z.x, 0, b.z.z) * -0.04
+	return p.camera.global_position + Vector3(b.x.x, 0, b.x.z).normalized() * 0.17 * _side + Vector3(0, -0.20, 0) - Vector3(b.z.x, 0, b.z.z) * 0.10
 
 
 func grab(hand: Object, at: Vector3) -> bool:

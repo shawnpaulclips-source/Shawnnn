@@ -712,7 +712,7 @@ func find_food(kinds: Array, reach: float) -> Item:
 	for i: Node in get_tree().get_nodes_in_group("food"):
 		if i is Item and i.held_by == null and i.pack == null and i.is_inside_tree() and i.get_meta("food_kind", "") in kinds:
 			var d: float = i.global_position.distance_to(global_position)
-			if d < reach and absf(i.global_position.y - global_position.y) < 1.0:
+			if d < reach and absf(i.global_position.y - global_position.y) < 0.55:
 				reach = d
 				best = i
 	return best
