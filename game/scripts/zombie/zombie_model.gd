@@ -19,7 +19,11 @@ var cap_ends: Dictionary[StringName, MeshInstance3D] = {}
 ## Meshes only shown once their region is opened.
 var inside: Array[MeshInstance3D] = []
 var eyes: Array[MeshInstance3D] = []
+## Small things that come out or off by hand: {name, mesh, kind, joint, centre}.
+var bits: Array[Dictionary] = []
 var is_standin := false
+
+const FINGERS := ["Thumb", "Index", "Middle", "Ring", "Little"]
 
 static var _noise: NoiseTexture2D
 static var _shader: Shader
@@ -40,10 +44,14 @@ static func noise() -> NoiseTexture2D:
 	return _noise
 
 
-static func create(parent: Node3D) -> ZombieModel:
+## `path` picks another body with the same bone and part names. Empty or missing
+## falls back to the normal zombie, and that to the stand-in.
+static func create(parent: Node3D, path := "") -> ZombieModel:
 	var m := ZombieModel.new()
-	if ResourceLoader.exists(GLB):
-		m._from_scene(load(GLB).instantiate(), parent)
+	if path == "" or not ResourceLoader.exists(path):
+		path = GLB
+	if ResourceLoader.exists(path):
+		m._from_scene(load(path).instantiate(), parent)
 	else:
 		m.is_standin = true
 		StandinBody.build(m, parent)
@@ -102,6 +110,58 @@ func _prepare() -> void:
 		elif skins.has(&"Torso"):
 			skins[joint] = skins[&"Torso"]
 	skins.erase(&"Torso")
+	for n: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		var kind := _bit_kind(String(n.name))
+		if kind != &"":
+			var joint := joint_of(n)
+			if joint != &"":
+				bits.append({"name": n.name, "mesh": n, "kind": kind, "joint": joint, "centre": rest_centre(n)})
+
+
+static func _bit_kind(title: String) -> StringName:
+	if title.begins_with("Organ_Eye"):
+		return &"eye"
+	if title.begins_with("Organ_") and title != "Organ_Brain":
+		return &"organ"
+	if title.begins_with("Rib_"):
+		return &"rib"
+	if title in ["Part_Jaw", "Jaw_Mesh"]:
+		return &"jaw"
+	for f: String in FINGERS:
+		if title == "Part_Left" + f or title == "Part_Right" + f:
+			return &"finger"
+	return &""
+
+
+## The simulated part a mesh moves with.
+func joint_of(n: MeshInstance3D) -> StringName:
+	var index := -1
+	if n.skin:
+		var arrays := n.mesh.surface_get_arrays(0)
+		var best := 0.0
+		for i in 4:
+			if arrays[Mesh.ARRAY_WEIGHTS][i] > best:
+				best = arrays[Mesh.ARRAY_WEIGHTS][i]
+				var bind: int = arrays[Mesh.ARRAY_BONES][i]
+				index = n.skin.get_bind_bone(bind)
+				if index < 0:
+					index = skeleton.find_bone(n.skin.get_bind_name(bind))
+	elif n.get_parent() is BoneAttachment3D:
+		index = skeleton.find_bone(n.get_parent().bone_name)
+	while index >= 0:
+		var b := StringName(skeleton.get_bone_name(index))
+		if BodyPlan.PARTS.has(b):
+			return b
+		index = skeleton.get_bone_parent(index)
+	return &""
+
+
+## Middle of a mesh in rest space.
+func rest_centre(n: MeshInstance3D) -> Vector3:
+	var c := n.mesh.get_aabb().get_center()
+	if n.skin == null and n.get_parent() is BoneAttachment3D:
+		return skeleton.get_bone_global_rest(skeleton.find_bone(n.get_parent().bone_name)) * (n.transform * c)
+	return c
 
 
 func _prepare_skin(n: MeshInstance3D, bone: String) -> void:

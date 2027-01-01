@@ -15,6 +15,36 @@ var main: Node3D
 var flags: Dictionary[StringName, Variant] = {}
 
 
+const SLOW := 0.3
+## Real seconds of slow motion when full, and to fill back up.
+const SLOW_SECONDS := 6.0
+const SLOW_REFILL := 18.0
+
+## 1 full, 0 empty.
+var slow_left := 1.0
+var is_slow := false
+
+
+## Slows the world but not your head or hands. Physics still steps 72 times a real
+## second, each step covering less world time.
+func set_slow(on: bool) -> void:
+	on = on and slow_left > 0.05
+	if on == is_slow:
+		return
+	is_slow = on
+	Engine.time_scale = SLOW if on else 1.0
+	AudioServer.playback_speed_scale = 0.55 if on else 1.0
+	if player:
+		Sfx.play(&"slowmo_in" if on else &"slowmo_out", player.camera.global_position, -4.0, 0.0)
+
+
+func _process(dt: float) -> void:
+	var real := dt / Engine.time_scale
+	slow_left = clampf(slow_left + (-real / SLOW_SECONDS if is_slow else real / SLOW_REFILL), 0.0, 1.0)
+	if slow_left == 0.0:
+		set_slow(false)
+
+
 ## Every enemy within `reach` metres of a sound hears it. Table of distances: the
 ## weapons list in the design.
 func noise(at: Vector3, reach: float) -> void:

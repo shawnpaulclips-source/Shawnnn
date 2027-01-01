@@ -857,6 +857,637 @@
    "category": "player",
    "seconds": 0.49,
    "loop": false
+  },
+  {
+   "file": "sfx/wet_footstep_01.wav",
+   "id": "wet_footstep",
+   "category": "zombie",
+   "seconds": 0.27,
+   "loop": false
+  },
+  {
+   "file": "sfx/wet_footstep_02.wav",
+   "id": "wet_footstep",
+   "category": "zombie",
+   "seconds": 0.25,
+   "loop": false
+  },
+  {
+   "file": "sfx/wet_footstep_03.wav",
+   "id": "wet_footstep",
+   "category": "zombie",
+   "seconds": 0.27,
+   "loop": false
+  },
+  {
+   "file": "sfx/wet_footstep_04.wav",
+   "id": "wet_footstep",
+   "category": "zombie",
+   "seconds": 0.29,
+   "loop": false
+  },
+  {
+   "file": "sfx/wet_footstep_05.wav",
+   "id": "wet_footstep",
+   "category": "zombie",
+   "seconds": 0.28,
+   "loop": false
+  },
+  {
+   "file": "sfx/wet_footstep_06.wav",
+   "id": "wet_footstep",
+   "category": "zombie",
+   "seconds": 0.29,
+   "loop": false
+  },
+  {
+   "file": "sfx/wet_footstep_07.wav",
+   "id": "wet_footstep",
+   "category": "zombie",
+   "seconds": 0.26,
+   "loop": false
+  },
+  {
+   "file": "sfx/flies_loop.ogg",
+   "id": "flies_loop",
+   "category": "ambience",
+   "seconds": 5.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/wall_scratch_loop.ogg",
+   "id": "wall_scratch_loop",
+   "category": "ambience",
+   "seconds": 4.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/geiger_click_01.wav",
+   "id": "geiger_click",
+   "category": "item",
+   "seconds": 0.03,
+   "loop": false
+  },
+  {
+   "file": "sfx/geiger_click_02.wav",
+   "id": "geiger_click",
+   "category": "item",
+   "seconds": 0.03,
+   "loop": false
+  },
+  {
+   "file": "sfx/geiger_click_03.wav",
+   "id": "geiger_click",
+   "category": "item",
+   "seconds": 0.03,
+   "loop": false
+  },
+  {
+   "file": "sfx/geiger_click_04.wav",
+   "id": "geiger_click",
+   "category": "item",
+   "seconds": 0.03,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_throat_click_01.wav",
+   "id": "zombie_throat_click",
+   "category": "zombie",
+   "seconds": 0.51,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_throat_click_02.wav",
+   "id": "zombie_throat_click",
+   "category": "zombie",
+   "seconds": 0.27,
+   "loop": false
+  },
+  {
+   "file": "sfx/zombie_throat_click_03.wav",
+   "id": "zombie_throat_click",
+   "category": "zombie",
+   "seconds": 0.42,
+   "loop": false
+  },
+  {
+   "file": "sfx/gunshot_shotgun_01.wav",
+   "id": "gunshot_shotgun",
+   "category": "gun",
+   "seconds": 1.03,
+   "loop": false
+  },
+  {
+   "file": "sfx/shotgun_pump_01.wav",
+   "id": "shotgun_pump",
+   "category": "gun",
+   "seconds": 0.39,
+   "loop": false
+  },
+  {
+   "file": "sfx/chainsaw_loop.ogg",
+   "id": "chainsaw_loop",
+   "category": "weapon",
+   "seconds": 3.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/blunt_hit_01.wav",
+   "id": "blunt_hit",
+   "category": "weapon",
+   "seconds": 0.39,
+   "loop": false,
+   "made_from": "one take at three pitches"
+  },
+  {
+   "file": "sfx/blunt_hit_02.wav",
+   "id": "blunt_hit",
+   "category": "weapon",
+   "seconds": 0.45,
+   "loop": false,
+   "made_from": "one take at three pitches"
+  },
+  {
+   "file": "sfx/blunt_hit_03.wav",
+   "id": "blunt_hit",
+   "category": "weapon",
+   "seconds": 0.35,
+   "loop": false,
+   "made_from": "one take at three pitches"
+  },
+  {
+   "file": "sfx/door_bang_01.wav",
+   "id": "door_bang",
+   "category": "world",
+   "seconds": 0.73,
+   "loop": false
+  },
+  {
+   "file": "sfx/door_creak_01.wav",
+   "id": "door_creak",
+   "category": "world",
+   "seconds": 2.0,
+   "loop": false
+  },
+  {
+   "file": "sfx/generator_loop.ogg",
+   "id": "generator_loop",
+   "category": "world",
+   "seconds": 3.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/generator_start_01.wav",
+   "id": "generator_start",
+   "category": "world",
+   "seconds": 2.5,
+   "loop": false,
+   "made_from": "generator_loop sped up from a stop"
+  },
+  {
+   "file": "sfx/generator_die_01.wav",
+   "id": "generator_die",
+   "category": "world",
+   "seconds": 3.0,
+   "loop": false,
+   "made_from": "generator_loop slowed to a stop"
+  },
+  {
+   "file": "sfx/music_box_loop.ogg",
+   "id": "music_box_loop",
+   "category": "world",
+   "seconds": 4.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/music_box_winddown_01.wav",
+   "id": "music_box_winddown",
+   "category": "world",
+   "seconds": 7.0,
+   "loop": false,
+   "made_from": "music_box_loop slowed down"
+  },
+  {
+   "file": "sfx/drink_01.wav",
+   "id": "drink",
+   "category": "player",
+   "seconds": 0.58,
+   "loop": false
+  },
+  {
+   "file": "sfx/eat_01.wav",
+   "id": "eat",
+   "category": "player",
+   "seconds": 0.63,
+   "loop": false
+  },
+  {
+   "file": "sfx/cough_01.wav",
+   "id": "cough",
+   "category": "player",
+   "seconds": 0.85,
+   "loop": false
+  },
+  {
+   "file": "sfx/can_open_01.wav",
+   "id": "can_open",
+   "category": "item",
+   "seconds": 0.2,
+   "loop": false
+  },
+  {
+   "file": "sfx/stomach_growl_01.wav",
+   "id": "stomach_growl",
+   "category": "player",
+   "seconds": 1.14,
+   "loop": false
+  },
+  {
+   "file": "sfx/glass_break_01.wav",
+   "id": "glass_break",
+   "category": "world",
+   "seconds": 0.68,
+   "loop": false
+  },
+  {
+   "file": "sfx/phone_ring_01.wav",
+   "id": "phone_ring",
+   "category": "world",
+   "seconds": 1.24,
+   "loop": false
+  },
+  {
+   "file": "sfx/thunder_01.wav",
+   "id": "thunder",
+   "category": "ambience",
+   "seconds": 2.25,
+   "loop": false
+  },
+  {
+   "file": "sfx/static_loop.ogg",
+   "id": "static_loop",
+   "category": "world",
+   "seconds": 2.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/rain_loop.ogg",
+   "id": "rain_loop",
+   "category": "ambience",
+   "seconds": 3.0,
+   "loop": true
+  },
+  {
+   "file": "sfx/gunshot_revolver_01.wav",
+   "id": "gunshot_revolver",
+   "category": "gun",
+   "seconds": 0.69,
+   "loop": false,
+   "made_from": "pistol takes pitched down"
+  },
+  {
+   "file": "sfx/gunshot_revolver_02.wav",
+   "id": "gunshot_revolver",
+   "category": "gun",
+   "seconds": 1.1,
+   "loop": false,
+   "made_from": "pistol takes pitched down"
+  },
+  {
+   "file": "sfx/gunshot_revolver_03.wav",
+   "id": "gunshot_revolver",
+   "category": "gun",
+   "seconds": 1.13,
+   "loop": false,
+   "made_from": "pistol takes pitched down"
+  },
+  {
+   "file": "sfx/gunshot_hunting_01.wav",
+   "id": "gunshot_hunting",
+   "category": "gun",
+   "seconds": 1.29,
+   "loop": false,
+   "made_from": "rifle takes pitched down"
+  },
+  {
+   "file": "sfx/gunshot_hunting_02.wav",
+   "id": "gunshot_hunting",
+   "category": "gun",
+   "seconds": 1.28,
+   "loop": false,
+   "made_from": "rifle takes pitched down"
+  },
+  {
+   "file": "sfx/gunshot_hunting_03.wav",
+   "id": "gunshot_hunting",
+   "category": "gun",
+   "seconds": 1.22,
+   "loop": false,
+   "made_from": "rifle takes pitched down"
+  },
+  {
+   "file": "sfx/axe_chop_01.wav",
+   "id": "axe_chop",
+   "category": "weapon",
+   "seconds": 0.43,
+   "loop": false,
+   "made_from": "knife_stab and bone_break layered"
+  },
+  {
+   "file": "sfx/axe_chop_02.wav",
+   "id": "axe_chop",
+   "category": "weapon",
+   "seconds": 0.57,
+   "loop": false,
+   "made_from": "knife_stab and bone_break layered"
+  },
+  {
+   "file": "sfx/axe_chop_03.wav",
+   "id": "axe_chop",
+   "category": "weapon",
+   "seconds": 0.38,
+   "loop": false,
+   "made_from": "knife_stab and bone_break layered"
+  },
+  {
+   "file": "sfx/radio_deck_01.wav",
+   "id": "radio_deck",
+   "category": "voice",
+   "seconds": 6.14,
+   "loop": false,
+   "made_from": "B01, B02 and B03 through a broken radio"
+  },
+  {
+   "file": "sfx/radio_deck_02.wav",
+   "id": "radio_deck",
+   "category": "voice",
+   "seconds": 2.74,
+   "loop": false,
+   "made_from": "B01, B02 and B03 through a broken radio"
+  },
+  {
+   "file": "sfx/radio_deck_03.wav",
+   "id": "radio_deck",
+   "category": "voice",
+   "seconds": 5.13,
+   "loop": false,
+   "made_from": "B01, B02 and B03 through a broken radio"
+  },
+  {
+   "file": "sfx/answering_beep_01.wav",
+   "id": "answering_beep",
+   "category": "world",
+   "seconds": 0.23,
+   "loop": false,
+   "made_from": "one heli_alarm beep, raised and narrowed"
+  },
+  {
+   "file": "sfx/tap_loop.ogg",
+   "id": "tap_loop",
+   "category": "world",
+   "seconds": 3.0,
+   "loop": true,
+   "made_from": "rain_loop narrowed to sound like a running tap"
+  },
+  {
+   "file": "sfx/metal_bend_01.wav",
+   "id": "metal_bend",
+   "category": "item",
+   "seconds": 1.6,
+   "loop": false,
+   "made_from": "synthesized steel bar with door_creak under it"
+  },
+  {
+   "file": "sfx/metal_bend_02.wav",
+   "id": "metal_bend",
+   "category": "item",
+   "seconds": 1.9,
+   "loop": false,
+   "made_from": "synthesized steel bar with door_creak under it"
+  },
+  {
+   "file": "sfx/metal_bend_03.wav",
+   "id": "metal_bend",
+   "category": "item",
+   "seconds": 1.4,
+   "loop": false,
+   "made_from": "synthesized steel bar with door_creak under it"
+  },
+  {
+   "file": "sfx/metal_clank_01.wav",
+   "id": "metal_clank",
+   "category": "item",
+   "seconds": 0.91,
+   "loop": false,
+   "made_from": "synthesized steel bar"
+  },
+  {
+   "file": "sfx/metal_clank_02.wav",
+   "id": "metal_clank",
+   "category": "item",
+   "seconds": 0.91,
+   "loop": false,
+   "made_from": "synthesized steel bar"
+  },
+  {
+   "file": "sfx/metal_clank_03.wav",
+   "id": "metal_clank",
+   "category": "item",
+   "seconds": 0.91,
+   "loop": false,
+   "made_from": "synthesized steel bar"
+  },
+  {
+   "file": "sfx/metal_bar_grab_01.wav",
+   "id": "metal_bar_grab",
+   "category": "item",
+   "seconds": 0.3,
+   "loop": false,
+   "made_from": "synthesized steel bar with item_grab"
+  },
+  {
+   "file": "sfx/metal_bar_grab_02.wav",
+   "id": "metal_bar_grab",
+   "category": "item",
+   "seconds": 0.3,
+   "loop": false,
+   "made_from": "synthesized steel bar with item_grab"
+  },
+  {
+   "file": "sfx/metal_bar_hit_01.wav",
+   "id": "metal_bar_hit",
+   "category": "weapon",
+   "seconds": 0.61,
+   "loop": false,
+   "made_from": "blunt_hit with synthesized steel bar"
+  },
+  {
+   "file": "sfx/metal_bar_hit_02.wav",
+   "id": "metal_bar_hit",
+   "category": "weapon",
+   "seconds": 0.61,
+   "loop": false,
+   "made_from": "blunt_hit with synthesized steel bar"
+  },
+  {
+   "file": "sfx/metal_bar_hit_03.wav",
+   "id": "metal_bar_hit",
+   "category": "weapon",
+   "seconds": 0.61,
+   "loop": false,
+   "made_from": "blunt_hit with synthesized steel bar"
+  },
+  {
+   "file": "sfx/bar_wrap_01.wav",
+   "id": "bar_wrap",
+   "category": "survivor",
+   "seconds": 1.5,
+   "loop": false,
+   "made_from": "synthesized steel bar with item_stow"
+  },
+  {
+   "file": "sfx/bar_wrap_02.wav",
+   "id": "bar_wrap",
+   "category": "survivor",
+   "seconds": 1.5,
+   "loop": false,
+   "made_from": "synthesized steel bar with item_stow"
+  },
+  {
+   "file": "sfx/captive_struggle_01.wav",
+   "id": "captive_struggle",
+   "category": "survivor",
+   "seconds": 0.91,
+   "loop": false,
+   "made_from": "synthesized steel bar with item_stow"
+  },
+  {
+   "file": "sfx/captive_struggle_02.wav",
+   "id": "captive_struggle",
+   "category": "survivor",
+   "seconds": 0.92,
+   "loop": false,
+   "made_from": "synthesized steel bar with item_stow"
+  },
+  {
+   "file": "sfx/weapon_drop_01.wav",
+   "id": "weapon_drop",
+   "category": "survivor",
+   "seconds": 0.43,
+   "loop": false,
+   "made_from": "synthesized metal with blunt_hit"
+  },
+  {
+   "file": "sfx/weapon_drop_02.wav",
+   "id": "weapon_drop",
+   "category": "survivor",
+   "seconds": 0.43,
+   "loop": false,
+   "made_from": "synthesized metal with blunt_hit"
+  },
+  {
+   "file": "sfx/hands_up_01.wav",
+   "id": "hands_up",
+   "category": "survivor",
+   "seconds": 0.97,
+   "loop": false,
+   "made_from": "item_grab and item_stow as cloth movement"
+  },
+  {
+   "file": "sfx/hands_up_02.wav",
+   "id": "hands_up",
+   "category": "survivor",
+   "seconds": 1.43,
+   "loop": false,
+   "made_from": "item_grab and item_stow as cloth movement"
+  },
+  {
+   "file": "sfx/slowmo_in_01.wav",
+   "id": "slowmo_in",
+   "category": "player",
+   "seconds": 1.1,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/slowmo_out_01.wav",
+   "id": "slowmo_out",
+   "category": "player",
+   "seconds": 1.1,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/slowmo_loop.ogg",
+   "id": "slowmo_loop",
+   "category": "player",
+   "seconds": 6.0,
+   "loop": true,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/ear_ringing_01.wav",
+   "id": "ear_ringing",
+   "category": "player",
+   "seconds": 4.0,
+   "loop": false,
+   "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/survivor_hurt_01.wav",
+   "id": "survivor_hurt",
+   "category": "survivor",
+   "seconds": 0.61,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/survivor_hurt_02.wav",
+   "id": "survivor_hurt",
+   "category": "survivor",
+   "seconds": 0.5,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/survivor_hurt_03.wav",
+   "id": "survivor_hurt",
+   "category": "survivor",
+   "seconds": 0.56,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/survivor_death_01.wav",
+   "id": "survivor_death",
+   "category": "survivor",
+   "seconds": 1.87,
+   "loop": false,
+   "made_from": "placeholder: zombie_death pitched up"
+  },
+  {
+   "file": "sfx/survivor_death_02.wav",
+   "id": "survivor_death",
+   "category": "survivor",
+   "seconds": 2.07,
+   "loop": false,
+   "made_from": "placeholder: zombie_death pitched up"
+  },
+  {
+   "file": "sfx/survivor_scared_01.wav",
+   "id": "survivor_scared",
+   "category": "survivor",
+   "seconds": 2.13,
+   "loop": false,
+   "made_from": "placeholder: synthesized panicked breathing"
+  },
+  {
+   "file": "sfx/survivor_scared_02.wav",
+   "id": "survivor_scared",
+   "category": "survivor",
+   "seconds": 1.92,
+   "loop": false,
+   "made_from": "placeholder: synthesized panicked breathing"
   }
  ]
 }

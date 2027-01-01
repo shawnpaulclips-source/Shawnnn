@@ -23,12 +23,18 @@ func _process(_dt: float) -> void:
 		cam.look_at_from_position(_eye, _look)
 
 
+## Stills only draw the frames they save. Needs --fixed-fps, and the filmed
+## shots leave the render loop on.
 func snap(title: String) -> void:
-	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/tmp/shots/%s.png" % title)
+	RenderingServer.render_loop_enabled = false
 
 
 func shot_stills() -> void:
+	RenderingServer.render_loop_enabled = false
 	for h in main.player.hands:
 		h.visible = false
 	_eye = Vector3(1.2, 1.6, 3.2)
@@ -71,3 +77,75 @@ func shot_stills() -> void:
 	_look = pack.global_position + Vector3(0, 0.1, 0)
 	await steps(8)
 	await snap("pack")
+
+
+## A short film of the main moves. Every frame is drawn.
+func shot_film() -> void:
+	RenderingServer.render_loop_enabled = true
+	other.visible = false
+	_eye = Vector3(1.3, 1.55, 1.1)
+	z.wake()
+	z.position = Vector3(0, 0, -0.6)
+	await _reset_body()
+	hold_knife(Vector3.FORWARD)
+	hand.global_position = joint(&"Chest") + Vector3(-0.4, 0.4, 0.5)
+	await _watch(&"Chest", 40)
+	await _stroke(mid(&"Chest") + Vector3(0, 0.05, 0.06), Vector3(1, -0.7, 0), 1.6)
+	await _watch(&"Chest", 25)
+	await _stroke(mid(&"UpperChest") + Vector3(0, 0, 0.05), Vector3(1, 0.3, 0), 1.6)
+	await _watch(&"Chest", 40)
+	# Arm off by hand.
+	main.player.knife.visible = false
+	hand.item = null
+	main.player._sheathe()
+	hand.grip = 0.0
+	other.visible = true
+	hand.global_position = mid(&"LeftLowerArm")
+	other.global_position = mid(&"UpperChest") + Vector3(0, 0, 0.13)
+	await steps(2)
+	hand.grip = 1.0
+	other.grip = 1.0
+	await _watch(&"LeftUpperArm", 20)
+	var out := (hand.global_position - joint(&"UpperChest")).normalized()
+	for i in 110:
+		hand.global_position += out * 0.006
+		_look = _look.lerp(joint(&"UpperChest"), 0.1)
+		await get_tree().physics_frame
+	hand.global_position += Vector3(0.1, 0.1, 0.1)
+	await _watch(&"Chest", 50)
+	hand.grip = 0.0
+	other.grip = 0.0
+	await _watch(&"Chest", 15)
+	# Head off with both hands.
+	hand.global_position = mid(&"Head") + Vector3(0.08, 0, 0.0)
+	other.global_position = mid(&"Head") - Vector3(0.08, 0, 0.0)
+	await steps(1)
+	hand.grip = 1.0
+	other.grip = 1.0
+	await _watch(&"Head", 15)
+	for i in 120:
+		hand.global_position.y += 0.0055
+		other.global_position.y += 0.0055
+		_look = _look.lerp(joint(&"Neck") + Vector3(0, 0.1, 0), 0.1)
+		await get_tree().physics_frame
+	await _watch(&"Chest", 130)
+
+
+func _reset_body() -> void:
+	for j in z.sim.pos:
+		z.sim.pos[j] = z.global_transform * z.model.rest[j]
+		z.sim.prev[j] = z.sim.pos[j]
+	await steps(80)
+
+
+func _watch(j: StringName, n: int) -> void:
+	for i in n:
+		_look = _look.lerp(joint(j), 0.08)
+		await get_tree().physics_frame
+
+
+func _stroke(at: Vector3, along: Vector3, speed: float) -> void:
+	aim(Vector3.FORWARD)
+	var fist := at + Vector3(0, 0, 0.165)
+	await move(hand, fist - along.normalized() * 0.38, 2.0)
+	await move(hand, fist + along.normalized() * 0.38, speed)

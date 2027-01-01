@@ -21,10 +21,19 @@ var grips: Dictionary[Object, Dictionary] = {}
 ## Parts that came off, newest last.
 var debris: Array[LimbItem] = []
 
+## Another body to wear, such as res://models/people/deck.glb.
+@export var body_glb := ""
+## Spawned lying still. It opens its eyes when you are close and looking away.
+var playing_dead := false
+## Names of small pieces that are gone, and fingers that are broken.
+var missing: Dictionary[StringName, bool] = {}
+var broken: Dictionary[StringName, bool] = {}
+
 var _turns: Dictionary[StringName, Basis] = {}
 var _was: Dictionary[StringName, Transform3D] = {}
 var _marks: Dictionary[MeshInstance3D, Dictionary] = {}
 var _strips: Dictionary[int, Dictionary] = {}
+var _picks: Dictionary[Object, Dictionary] = {}
 var _cuts: Dictionary[StringName, float] = {}
 var _touching: Dictionary[int, bool] = {}
 var _gait := 0.0
@@ -34,20 +43,22 @@ var _attack := 0.0
 var _next_noise := 2.0
 var _bleeds: Array[Dictionary] = []
 var _heard := Vector3.INF
-var _settled := 0.0
+var _last_known := Vector3.ZERO
 var _jaw := 0.05
 var _steps := 0
 
 
 func _ready() -> void:
 	super._ready()
-	model = ZombieModel.create(self)
+	model = ZombieModel.create(self, body_glb)
 	sim.setup(model.rest, global_transform)
 	_heading = global_rotation.y
 	_turns = sim.orientations()
 	for j in BodyPlan.PARTS:
 		_was[j] = _part_transform(j)
 	_old_wounds()
+	if playing_dead:
+		sim.muscle = 0.0
 	_pose()
 
 
@@ -110,15 +121,29 @@ func _think(dt: float) -> void:
 		return
 	sim.muscle = move_toward(sim.muscle, 1.0, dt * 0.9)
 	var goal := target.global_position if target else global_position
+	if is_blind() and mode != Mode.WAITING:
+		# Without eyes it can only go where the last sound was.
+		goal = _last_known
+		if target and target.global_position.distance_to(global_position) < 0.9:
+			goal = target.global_position
+	else:
+		_last_known = goal
 	if _heard != Vector3.INF:
 		goal = _heard
+		_last_known = _heard
 		if global_position.distance_to(_heard) < 1.2 or (target and target.global_position.distance_to(global_position) < 2.0):
 			_heard = Vector3.INF
 	var to := goal - global_position
 	to.y = 0.0
 	var far := to.length()
 	if mode == Mode.WAITING:
-		if target and far < WAKE_DISTANCE:
+		if playing_dead:
+			sim.muscle = 0.0
+			if target and far < 1.9 and _unwatched():
+				playing_dead = false
+				wake()
+				sim.muscle = 0.1
+		elif target and far < WAKE_DISTANCE:
 			wake()
 		return
 	if mode == Mode.HUNTING and not _can_stand():
@@ -131,6 +156,8 @@ func _think(dt: float) -> void:
 	var top := CRAWL_SPEED if mode == Mode.CRAWLING else WALK_SPEED
 	if mode == Mode.HUNTING and not (wounds.leg_works("Left") and wounds.leg_works("Right")):
 		top *= 0.55
+	if missing.has(&"Organ_Heart"):
+		top *= 0.7
 	if mode == Mode.CRAWLING and not (wounds.arm_works("Left") or wounds.arm_works("Right")):
 		top = 0.0
 	var held := not grips.is_empty()
@@ -154,7 +181,46 @@ func _think(dt: float) -> void:
 	_next_noise -= dt
 	if _next_noise <= 0.0:
 		_next_noise = randf_range(3.0, 6.5)
-		Sfx.play(&"zombie_idle", sim.pos[&"Head"])
+		if can_call():
+			Sfx.play(&"zombie_idle", sim.pos[&"Head"])
+
+
+## True when the player is not looking at the body.
+func _unwatched() -> bool:
+	var eye: Node3D = target.camera if target is Player else target
+	return (-eye.global_basis.z).dot((sim.pos[&"Chest"] - eye.global_position).normalized()) < 0.55
+
+
+func _lost(kind: StringName) -> int:
+	var n := 0
+	for b in model.bits:
+		if b.kind == kind and missing.has(b.name):
+			n += 1
+	return n
+
+
+func is_blind() -> bool:
+	return _lost(&"eye") >= 2
+
+
+func can_bite() -> bool:
+	return _lost(&"jaw") == 0
+
+
+func can_call() -> bool:
+	return can_bite() and not (missing.has(&"Organ_LungL") and missing.has(&"Organ_LungR"))
+
+
+## How well a hand holds on, 0..1, by the fingers it has left.
+func grip_of(side: String) -> float:
+	if not wounds.arm_works(side) or sim.is_tied():
+		return 0.0
+	var gone := 0
+	for f in ZombieModel.FINGERS:
+		var n := StringName("Part_" + side + f)
+		if missing.has(n) or broken.has(n):
+			gone += 1
+	return 1.0 - gone / 5.0
 
 
 func _can_stand() -> bool:
@@ -170,15 +236,16 @@ func _think_attack(dt: float, far: float) -> void:
 		return
 	var before := _attack
 	_attack += dt
-	if before < 0.7 and _attack >= 0.7:
+	if before < 0.7 and _attack >= 0.7 and can_call():
 		Sfx.play(&"zombie_attack", sim.pos[&"Head"])
 	if _attack > 0.7:
 		_jaw = 0.5
 	if _attack >= 1.15:
 		_attack = -0.7
-		if wounds.arm_works("Left") or wounds.arm_works("Right"):
-			target.hurt(13.0, sim.pos[&"Head"])
-		elif far < 0.85:
+		var claws := maxf(grip_of("Left"), grip_of("Right"))
+		if claws > 0.0:
+			target.hurt(4.0 + 9.0 * claws, sim.pos[&"Head"])
+		elif far < 0.85 and can_bite():
 			target.hurt(17.0, sim.pos[&"Head"])
 
 
@@ -314,6 +381,11 @@ static func _two_bone(a: Vector3, c: Vector3, l1: float, l2: float, pole: Vector
 	return [a + dir * along + out * sqrt(maxf(0.0, l1 * l1 - along * along)), a + dir * far]
 
 
+## World seconds in this step. Hands pass real seconds, which differ in slow motion.
+func _step() -> float:
+	return get_physics_process_delta_time()
+
+
 static func _side(joint: StringName) -> String:
 	return "Left" if joint.begins_with("Left") else "Right"
 
@@ -409,7 +481,7 @@ func _blade_part(source: int, joint: StringName, a: Vector3, b: Vector3, r: floa
 	var world := _part_transform(joint)
 	_first_contact(source, joint, world * touched, speed)
 	var shove := world.basis * ((base1 + tip1) - (base0 + tip0)) * 0.5
-	sim.push(joint, shove * 3.0, 1.0 / 72.0)
+	sim.push(joint, shove * 3.0, _step())
 	if mode != Mode.DEAD:
 		wake()
 		sim.muscle = minf(sim.muscle, 0.85)
@@ -527,7 +599,7 @@ func _show_inside(skin: MeshInstance3D) -> void:
 		if region == "Head":
 			n.visible = n.visible or title.contains("Brain") or title.contains("Skull")
 		elif region == "Torso":
-			n.visible = n.visible or title.begins_with("Rib_") or title.contains("Heart") or title.contains("Lung")
+			n.visible = n.visible or title.begins_with("Rib_") or (title.begins_with("Organ_") and title != "Organ_Brain")
 		else:
 			n.visible = n.visible or title == "Bone_" + region
 
@@ -545,6 +617,13 @@ func _old_wounds() -> void:
 
 func _bleed(dt: float) -> void:
 	_flush_marks()
+	if wounds.mortal and mode != Mode.DEAD:
+		for b in _bleeds:
+			wounds.blood -= dt * (0.05 if b.get("stump", false) else 0.008)
+		if missing.has(&"Organ_Heart") or (missing.has(&"Organ_LungL") and missing.has(&"Organ_LungR")):
+			wounds.blood = 0.0
+		if wounds.dead():
+			_die()
 	for i in range(_bleeds.size() - 1, -1, -1):
 		var b := _bleeds[i]
 		b.left -= dt
@@ -591,8 +670,8 @@ func blunt(source: int, was: Vector3, now: Vector3, radius: float, heaviness: fl
 	var speed := swing.length()
 	var end: StringName = BodyPlan.PARTS[best][0]
 	var punch := swing * (0.35 if open_hand else 0.6) * heaviness
-	sim.push(best, punch * 0.7, dt)
-	sim.push(end, punch, dt)
+	sim.push(best, punch * 0.7, _step())
+	sim.push(end, punch, _step())
 	if mode != Mode.DEAD:
 		wake()
 		sim.muscle = minf(sim.muscle, clampf(1.0 - speed * 0.13 * heaviness, 0.15, 0.9))
@@ -646,7 +725,7 @@ func shot(from: Vector3, to: Vector3, power: float) -> Vector3:
 	var a := into * hit
 	var b := into * (hit + dir * r * 2.0)
 	_add_wound(best, a, b, 0.007 + power * 0.011, 0.95)
-	sim.push(best, dir * (1.0 + 4.0 * power), 1.0 / 72.0)
+	sim.push(best, dir * (1.0 + 4.0 * power), _step())
 	sim.muscle = minf(sim.muscle, 1.0 - 0.6 * power)
 	Gore.spray(hit, dir, 0.3 + power * 0.7)
 	if best == &"Head":
@@ -669,6 +748,9 @@ func shot(from: Vector3, to: Vector3, power: float) -> Vector3:
 # --- Hands that hold and pull -------------------------------------------------
 
 func grab(hand: Object, at: Vector3) -> bool:
+	if _grab_bit(hand, at) or _grab_hole(hand, at):
+		wake()
+		return true
 	var best: StringName = &""
 	var best_gap := 0.075
 	var t := 0.0
@@ -692,6 +774,7 @@ func grab(hand: Object, at: Vector3) -> bool:
 
 
 func release(hand: Object) -> void:
+	_picks.erase(hand)
 	grips.erase(hand)
 	_restart_pull()
 
@@ -710,6 +793,118 @@ func _restart_pull() -> void:
 				middle += other.start
 				n += 1
 		g.out = (middle / n - g.anchor).normalized()
+
+
+## Nearest small piece in reach. Organs and ribs only through an open hole.
+func _grab_bit(hand: Object, at: Vector3) -> bool:
+	var best := {}
+	var near := 0.05
+	for b in model.bits:
+		if missing.has(b.name) or wounds.is_gone(b.joint) or not is_instance_valid(b.mesh):
+			continue
+		if not sim.has(BodyPlan.PARTS[b.joint][0]):
+			continue
+		var centre := _part_transform(b.joint) * (b.centre as Vector3)
+		var d := centre.distance_to(at)
+		match b.kind:
+			&"eye": d -= 0.012
+			&"organ": d -= 0.055
+			&"rib": d -= 0.02
+			&"finger": d += 0.012
+		if b.kind in [&"organ", &"rib"] and _hole_near(b.joint, at, 0.13, 0.03) < 0:
+			continue
+		if d < near:
+			near = d
+			best = b
+	if best.is_empty():
+		return false
+	_picks[hand] = {"bit": best, "from": at, "hole": -1}
+	Sfx.play(&"organ_squish", at, -3.0)
+	return true
+
+
+## Fingers pushed into a wound: pulling tears it wider.
+func _grab_hole(hand: Object, at: Vector3) -> bool:
+	for joint: StringName in [&"UpperChest", &"Chest", &"Spine"]:
+		var slot := _hole_near(joint, at, 0.07, 0.004)
+		if slot >= 0:
+			_picks[hand] = {"bit": {}, "from": at, "hole": slot, "joint": joint,
+				"radius": _marks[model.skins[joint]].a[slot].w}
+			Sfx.play(&"organ_squish", at, -3.0)
+			return true
+	return false
+
+
+## Index of a fresh wound of at least `wide` radius within `reach`, or -1.
+func _hole_near(joint: StringName, at: Vector3, reach: float, wide: float) -> int:
+	var skin := model.skins[joint]
+	if not _marks.has(skin):
+		return -1
+	var p := _part_transform(joint).affine_inverse() * at
+	var m := _marks[skin]
+	for i in m.a.size():
+		var a: Vector4 = m.a[i]
+		var b: Vector4 = m.b[i]
+		if b.w < 0.0 or a.w < wide:
+			continue
+		var on := Geometry3D.get_closest_point_to_segment(p, Vector3(a.x, a.y, a.z), Vector3(b.x, b.y, b.z))
+		if on.distance_to(p) < reach:
+			return i
+	return -1
+
+
+const PULL_OUT: Dictionary[StringName, float] = {
+	&"eye": 0.10, &"finger": 0.10, &"jaw": 0.25, &"organ": 0.14, &"rib": 0.16}
+
+
+func _update_picks() -> void:
+	for hand: Node3D in _picks.keys():
+		var p := _picks[hand]
+		var pulled: float = hand.global_position.distance_to(p.from)
+		if p.hole >= 0:
+			var m := _marks[model.skins[p.joint]]
+			m.a[p.hole].w = maxf(m.a[p.hole].w, minf(0.075, p.radius + pulled * 0.45))
+			m.b[p.hole].w = 0.9
+			m.dirty = true
+			if pulled > 0.06 and not p.has("torn"):
+				p.torn = true
+				Sfx.play(&"flesh_tear", hand.global_position)
+				Gore.spray(hand.global_position, Vector3.UP, 0.4)
+			continue
+		var bit: Dictionary = p.bit
+		if missing.has(bit.name) or wounds.is_gone(bit.joint):
+			_picks.erase(hand)
+			continue
+		var at := _part_transform(bit.joint) * (bit.centre as Vector3)
+		sim.push(BodyPlan.PARTS[bit.joint][0], (hand.global_position - at) * 2.0, _step())
+		if bit.kind == &"finger" and pulled > 0.04 and not broken.has(bit.name):
+			broken[bit.name] = true
+			Sfx.play(&"finger_snap", at)
+		if hand.has_method("buzz"):
+			hand.buzz(clampf(pulled / PULL_OUT[bit.kind], 0.1, 0.9), 0.03)
+		if pulled < PULL_OUT[bit.kind]:
+			continue
+		_picks.erase(hand)
+		take_out(bit, hand)
+
+
+## Removes a small piece from the body. It ends up in `hand`, or on the floor.
+func take_out(bit: Dictionary, hand: Object = null) -> BitItem:
+	var at := _part_transform(bit.joint) * (bit.centre as Vector3)
+	missing[bit.name] = true
+	model.inside.erase(bit.mesh)
+	model.eyes.erase(bit.mesh)
+	if model.meat.has(bit.mesh):
+		model.meat[bit.mesh].visible = false
+	var item := BitItem.from_bit(self, bit)
+	Sfx.play({&"eye": &"eye_pop", &"finger": &"finger_snap", &"rib": &"rib_pull", &"jaw": &"bone_break"}.get(bit.kind, &"flesh_tear"), at)
+	Gore.spray(at, (at - sim.pos[bit.joint]).normalized(), 0.5)
+	if bit.name == &"Organ_Heart":
+		_bleeds.clear()
+	sim.muscle = minf(sim.muscle, 0.5)
+	if hand and hand.has_method("take"):
+		hand.take(item)
+	return item
 
 
 ## The limb a part belongs to, up to where it meets the torso.
@@ -741,11 +936,16 @@ func _joint_to_tear(g: Dictionary) -> StringName:
 
 func _update_grips() -> void:
 	sim.pins.clear()
+	_update_picks()
 	var torn: StringName = &""
 	for hand in grips:
 		var g := grips[hand]
 		g.at = hand.global_position
-		sim.pins.append({"a": g.a, "b": g.b, "t": g.t, "at": g.at - g.off})
+		var held: Vector3 = g.at - g.off
+		if mode != Mode.DEAD:
+			# You can drag it around, but not hoist a struggling body into the air.
+			held.y = minf(held.y, sim.target[g.a].lerp(sim.target[g.b], g.t).y + 0.10)
+		sim.pins.append({"a": g.a, "b": g.b, "t": g.t, "at": held})
 		if g.joint == &"":
 			continue
 		var out: Vector3 = g.out
@@ -757,6 +957,9 @@ func _update_grips() -> void:
 		if g.joint == &"Head":
 			pulled += g.turn.angle_to(hand.global_basis.get_rotation_quaternion()) * 0.12
 		var before: float = wounds.tear.get(g.joint, 0.0)
+		if target is Player:
+			pulled *= target.power()
+			target.tire(0.10 / 72.0)
 		var off := wounds.pull(g.joint, pulled, grips.size())
 		var after: float = wounds.tear.get(g.joint, 0.0)
 		sim.set_gap(g.joint, 0.045 * clampf(after, 0.0, 1.0))
