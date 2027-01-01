@@ -8,7 +8,7 @@ var kind: StringName
 var _stabs_left := RIB_STABS
 
 
-static func from_bit(z: Zombie, bit: Dictionary) -> BitItem:
+static func from_bit(z: Zombie, bit: Dictionary, with: Array[MeshInstance3D] = []) -> BitItem:
 	var b := BitItem.new()
 	b.kind = bit.kind
 	b.title = {&"eye": "Eye", &"finger": "Finger", &"jaw": "Jaw", &"rib": "Rib"}.get(bit.kind, String(bit.name).trim_prefix("Organ_"))
@@ -19,15 +19,16 @@ static func from_bit(z: Zombie, bit: Dictionary) -> BitItem:
 	var world := z._part_transform(bit.joint)
 	z.get_parent().add_child(b)
 	b.global_transform = Transform3D(world.basis.orthonormalized(), world * (bit.centre as Vector3))
-	var was := n.global_transform
-	n.reparent(b)
-	n.visible = true
-	if n.skin:
-		n.skin = null
-		n.skeleton = NodePath()
-		n.transform = Transform3D(Basis.IDENTITY, -(bit.centre as Vector3))
-	else:
-		n.global_transform = was
+	for piece: MeshInstance3D in [n] + with:
+		var was := piece.global_transform
+		piece.reparent(b)
+		piece.visible = true
+		if piece.skin:
+			piece.skin = null
+			piece.skeleton = NodePath()
+			piece.transform = Transform3D(Basis.IDENTITY, -(bit.centre as Vector3))
+		else:
+			piece.global_transform = was
 	var bounds := n.transform * n.mesh.get_aabb()
 	b.size = bounds.size.max(Vector3.ONE * 0.02)
 	b.box(b.size)

@@ -19,6 +19,8 @@ var cap_ends: Dictionary[StringName, MeshInstance3D] = {}
 ## Meshes only shown once their region is opened.
 var inside: Array[MeshInstance3D] = []
 var eyes: Array[MeshInstance3D] = []
+## Parts that share the wounds of a bigger one: skin mesh -> meat layers of its panels.
+var panels: Dictionary[MeshInstance3D, Array] = {}
 ## Small things that come out or off by hand: {name, mesh, kind, joint, centre}.
 var bits: Array[Dictionary] = []
 var is_standin := false
@@ -26,13 +28,26 @@ var is_standin := false
 ## pieces by open() the first time anything cuts, breaks or pulls it.
 var whole: MeshInstance3D
 
+## {mesh, skin} for middle and far distances.
+var lods: Array[Dictionary] = []
+var _far: MeshInstance3D
+var _lod := 0
+var _around: Dictionary[String, StringName] = {}
 var _pieces: Array[MeshInstance3D] = []
+
+## Skin panels, and the part whose wounds and material they share.
+const PANEL_OF: Dictionary[StringName, StringName] = {
+	&"Chest": &"Torso", &"Belly": &"Torso", &"Scalp": &"Head"}
+## Beyond this many metres an unhurt body is drawn with fewer triangles.
+const LOD_NEAR := 5.0
+const LOD_FAR := 12.0
 
 const FINGERS := ["Thumb", "Index", "Middle", "Ring", "Little"]
 
 static var _noise: NoiseTexture2D
 static var _shader: Shader
 static var _whole_cache: Dictionary[String, ArrayMesh] = {}
+static var _lod_cache: Dictionary[String, Dictionary] = {}
 static var _rest_cache: Dictionary[Mesh, ArrayMesh] = {}
 
 
@@ -75,7 +90,8 @@ func _from_scene(root: Node3D, parent: Node3D) -> void:
 		a.queue_free()
 	for joint in BodyPlan.STANDIN_REST:
 		var b := skeleton.find_bone(joint)
-		if b >= 0:
+		# The jaw turns with the head, it is not a point of its own.
+		if b >= 0 and joint != &"Jaw":
 			rest[joint] = skeleton.get_bone_global_rest(b).origin
 	var scale_to := rest[&"Head"].y / BodyPlan.STANDIN_REST[&"Head"].y
 	if not rest.has(&"HeadTop"):
@@ -116,9 +132,22 @@ func _prepare() -> void:
 				n.material_override = GoreLook.make(&"eye", {"has_albedo": tex != null, "albedo_tex": tex})
 		elif title.begins_with("Bone_Teeth") or title == "Organ_Tongue":
 			pass # Seen through the open mouth, so always drawn.
-		elif title.begins_with("Organ_") or title.begins_with("Rib_") or title.begins_with("Bone_"):
-			inside.append(n)
+		elif title.begins_with("Organ_") or title.begins_with("Rib_") \
+				or title.begins_with("Bone_") or title.begins_with("Artery_") or title.begins_with("Cavity_"):
+			# These sit too close under the skin and would poke through it.
+			if not title.ends_with("Shoulder") and title not in ["Rib_L_01", "Rib_R_01", "Bone_Sternum"]:
+				inside.append(n)
 			n.visible = false
+	for panel in PANEL_OF:
+		if skins.has(panel) and skins.has(PANEL_OF[panel]):
+			var big := skins[PANEL_OF[panel]]
+			var small := skins[panel]
+			small.material_override = big.material_override
+			meat[small].material_override = meat[big].material_override
+			if not panels.has(big):
+				panels[big] = []
+			panels[big].append(meat[small])
+			skins.erase(panel)
 	# Every joint maps to a skin, falling back to its nearest covered ancestor.
 	for joint in rest:
 		var at: StringName = joint
@@ -144,12 +173,34 @@ static func _bit_kind(title: String) -> StringName:
 		return &"organ"
 	if title.begins_with("Rib_"):
 		return &"rib"
-	if title in ["Part_Jaw", "Jaw_Mesh"]:
+	if title in ["Part_Jaw", "Jaw_Mesh", "Bone_Jaw"]:
 		return &"jaw"
 	for f: String in FINGERS:
 		if title == "Part_Left" + f or title == "Part_Right" + f:
 			return &"finger"
 	return &""
+
+
+## The skin that hides a bone, organ or artery.
+func skin_around(n: MeshInstance3D) -> MeshInstance3D:
+	var title := String(n.name)
+	var joint := StringName(title.get_slice("_", 1))
+	for f: String in FINGERS:
+		if joint == StringName("Left" + f) or joint == StringName("Right" + f):
+			return skins.get(joint)
+	if not BodyPlan.PARTS.has(joint):
+		if not _around.has(title):
+			_around[title] = &"Head" if title == "Bone_NeckTop" else joint_of(n)
+		joint = _around[title]
+	return skins.get(joint)
+
+
+## Takes the lid off, so the brain shows.
+func open_skull() -> void:
+	var lid: MeshInstance3D = skeleton.find_child("Bone_SkullCap", true, false)
+	if lid:
+		inside.erase(lid)
+		lid.visible = false
 
 
 ## The simulated part a mesh moves with.
@@ -209,8 +260,9 @@ func _prepare_skin(n: MeshInstance3D, bone: String) -> void:
 		under.material_override = _material(true, null)
 		under.material_override.set_shader_parameter("shrink", 0.009)
 	else:
+		var raw := under.get_active_material(0)
 		under.mesh = with_rest_positions(under.mesh)
-		under.material_override = _material(true, null)
+		under.material_override = _material(true, raw.albedo_texture if raw is BaseMaterial3D else null)
 	under.visible = false
 	meat[n] = under
 
@@ -268,6 +320,59 @@ func _merge(key: String) -> void:
 			whole.set_surface_override_material(s, whole.mesh.surface_get_material(s).duplicate())
 	for n in _pieces:
 		n.visible = false
+	_load_lods(key)
+	_far = MeshInstance3D.new()
+	_far.name = "Far"
+	_far.visible = false
+	skeleton.add_child(_far)
+	_far.skeleton = NodePath("..")
+
+
+## Two lighter versions of the same body, each one mesh, shared by every zombie.
+func _load_lods(path: String) -> void:
+	for n in 2:
+		var at := path.replace(".glb", "_lod%d.glb" % (n + 1))
+		if not ResourceLoader.exists(at):
+			return
+		if not _lod_cache.has(at):
+			var scene: Node = load(at).instantiate()
+			var src: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+			if absf(src.mesh.get_aabb().size.y - whole.mesh.get_aabb().size.y) > 0.1:
+				push_warning("%s is not the whole body, so it is not used" % at)
+				scene.free()
+				return
+			var mesh := with_rest_positions(src.mesh)
+			var mat := GoreLook.body()
+			mat.shader = GoreLook.shader(&"body_intact")
+			var old := src.mesh.surface_get_material(0)
+			mat.set_shader_parameter("noise_tex", noise())
+			if old is BaseMaterial3D:
+				mat.set_shader_parameter("has_albedo", true)
+				mat.set_shader_parameter("albedo_tex", old.albedo_texture)
+			mesh.surface_set_material(0, mat)
+			_lod_cache[at] = {"mesh": mesh, "skin": src.skin}
+			scene.free()
+		lods.append(_lod_cache[at])
+
+
+## Picks the body for how far away it is. Once it is hurt it stays in pieces.
+func set_distance(metres: float) -> void:
+	if lods.is_empty() or not whole.visible and not _far.visible:
+		return
+	# A little slack either way, so a body on the line does not flicker.
+	var slack := 0.5 if _lod > 0 else 0.0
+	var want := 0 if metres < LOD_NEAR - slack else (1 if metres < LOD_FAR else 2)
+	if want == _lod:
+		return
+	_lod = want
+	whole.visible = want == 0
+	_far.visible = want > 0
+	for e in eyes:
+		if is_instance_valid(e):
+			e.visible = want == 0
+	if want > 0:
+		_far.mesh = lods[want - 1].mesh
+		_far.skin = lods[want - 1].skin
 
 
 func _merged() -> ArrayMesh:
@@ -357,6 +462,7 @@ func _append(g: Dictionary, n: MeshInstance3D, a: Array) -> void:
 
 ## Swaps the merged body for its separate pieces.
 func open() -> void:
+	set_distance(0.0)
 	if not whole.visible:
 		return
 	whole.visible = false

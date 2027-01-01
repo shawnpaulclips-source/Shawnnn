@@ -52,6 +52,8 @@ var _tick := randi() % 8
 var _still := 0.0
 var _jaw := 0.05
 var _steps := 0
+## World seconds it has existed, so its swaying slows with slow motion.
+var _clock := randf() * 20.0
 
 
 func _ready() -> void:
@@ -70,6 +72,7 @@ func _ready() -> void:
 
 func _physics_process(dt: float) -> void:
 	_owed += dt
+	_clock += dt
 	_tick += 1
 	if _tick % _rate() != 0:
 		return
@@ -100,6 +103,11 @@ func _find_floor(dt: float) -> void:
 	global_position.y = move_toward(global_position.y, sim.floor_y, dt * 4.0)
 
 
+## Metres from the player's eyes.
+func _far_off() -> float:
+	return Game.player.camera.global_position.distance_to(global_position) if Game.player else 0.0
+
+
 ## Bodies nobody is close to think and move less often.
 func _rate() -> int:
 	if target == null or not grips.is_empty():
@@ -113,6 +121,7 @@ func _rate() -> int:
 
 
 func _pose() -> void:
+	model.set_distance(_far_off())
 	model.pose(sim.pos, _turns, _jaw)
 	var look := 0.25
 	if target and target.has_method("light_on") and sim.has(&"HeadTop"):
@@ -323,7 +332,7 @@ func _death_sound() -> void:
 
 
 func _animate_stand() -> void:
-	var t := Time.get_ticks_msec() * 0.001
+	var t := _clock
 	var rest := model.rest
 	var limp := 0.0 if wounds.leg_works("Left") and wounds.leg_works("Right") else 1.0
 	var sway := sin(_gait * TAU) * 0.035 + sin(t * 0.7) * 0.012
@@ -640,22 +649,17 @@ func _flush_marks() -> void:
 			mat.set_shader_parameter("wound_b", b)
 			mat.set_shader_parameter("wound_count", m.a.size())
 		model.meat[skin].visible = true
+		for under: MeshInstance3D in model.panels.get(skin, []):
+			if is_instance_valid(under):
+				under.visible = true
 		_show_inside(skin)
 
 
 ## Bones and organs are only drawn once the part around them is open.
 func _show_inside(skin: MeshInstance3D) -> void:
-	var region := String(skin.name).trim_prefix("Part_")
 	for n in model.inside:
-		if not is_instance_valid(n):
-			continue
-		var title := String(n.name)
-		if region == "Head":
-			n.visible = n.visible or title.contains("Brain") or title.contains("Skull")
-		elif region == "Torso":
-			n.visible = n.visible or title.begins_with("Rib_") or (title.begins_with("Organ_") and title != "Organ_Brain")
-		else:
-			n.visible = n.visible or title == "Bone_" + region
+		if is_instance_valid(n) and not n.visible and model.skin_around(n) == skin:
+			n.visible = true
 
 
 ## Every zombie arrives already damaged, with dried black wounds.
@@ -747,6 +751,7 @@ func blunt(source: int, was: Vector3, now: Vector3, radius: float, heaviness: fl
 		if wounds.bludgeon(speed, heaviness):
 			var local := _part_transform(&"Head").affine_inverse() * point
 			_add_wound(&"Head", local, local + Vector3(0, 0.02, 0), 0.034, 0.8)
+			model.open_skull()
 			Sfx.play(&"skull_crack", point)
 			Gore.spray(point, swing.normalized(), 1.0)
 			_die()
@@ -957,7 +962,30 @@ func take_out(bit: Dictionary, hand: Object = null) -> BitItem:
 	model.eyes.erase(bit.mesh)
 	if model.meat.has(bit.mesh):
 		model.meat[bit.mesh].visible = false
-	var item := BitItem.from_bit(self, bit)
+	var title := String(bit.name)
+	var with: Array[MeshInstance3D] = []
+	match bit.kind:
+		&"eye":
+			_show_cap(&"LeftEye" if title == "Organ_EyeL" else &"RightEye")
+		&"finger":
+			var digit := StringName(title.trim_prefix("Part_"))
+			_show_cap(digit)
+			if model.cap_ends.has(digit):
+				with.append(model.cap_ends[digit])
+			var core: MeshInstance3D = model.skeleton.find_child("Bone_" + digit, true, false)
+			if core:
+				model.inside.erase(core)
+				core.visible = false
+		&"jaw":
+			if title == "Bone_Jaw":
+				# The skin has no separate jaw, so it tears away around the bone.
+				var c: Vector3 = bit.centre
+				_add_wound(&"Head", c + Vector3(-0.035, -0.015, 0.0), c + Vector3(0.035, -0.015, 0.0), 0.045, 0.9)
+				for other: String in ["Bone_TeethLower", "Organ_Tongue"]:
+					var part: MeshInstance3D = model.skeleton.find_child(other, true, false)
+					if part:
+						with.append(part)
+	var item := BitItem.from_bit(self, bit, with)
 	Sfx.play({&"eye": &"eye_pop", &"finger": &"finger_snap", &"rib": &"rib_pull", &"jaw": &"bone_break"}.get(bit.kind, &"flesh_tear"), at)
 	Gore.spray(at, (at - sim.pos[bit.joint]).normalized(), 0.5)
 	if bit.name == &"Organ_Heart":
@@ -1041,6 +1069,12 @@ func _update_grips() -> void:
 
 
 # --- Coming apart -------------------------------------------------------------
+
+func _show_cap(part: StringName) -> void:
+	model.open()
+	if model.caps.has(part):
+		model.caps[part].visible = true
+
 
 func _show_caps(part: StringName, both: bool) -> void:
 	model.open()

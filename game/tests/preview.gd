@@ -173,3 +173,57 @@ func shot_levels() -> void:
 			print("%s %d: %d draws, %dk triangles" % [id, turn,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+
+
+## Close looks at each kind of damage.
+func shot_gore() -> void:
+	RenderingServer.render_loop_enabled = false
+	for h in main.player.hands:
+		h.visible = false
+	var lamp := OmniLight3D.new()
+	lamp.position = z.global_position + Vector3(0.5, 2.0, 1.4)
+	lamp.omni_range = 5.0
+	room.add_child(lamp)
+	await stand()
+	var arm := z.sever(&"LeftUpperArm")
+	await steps(25)
+	_eye = joint(&"LeftUpperArm") + Vector3(0.45, 0.1, 0.45)
+	_look = joint(&"LeftUpperArm")
+	await steps(2)
+	await snap("stump")
+	_eye = arm.global_position + Vector3(0.1, 0.5, 0.45)
+	_look = arm.global_position
+	await steps(2)
+	await snap("arm")
+	z._add_wound(&"UpperChest", z.model.rest[&"UpperChest"] + Vector3(-0.05, 0.05, 0.12), z.model.rest[&"UpperChest"] + Vector3(0.06, -0.08, 0.12), 0.075, 0.9)
+	await steps(3)
+	_eye = joint(&"UpperChest") + Vector3(0.1, 0.15, 0.6)
+	_look = joint(&"UpperChest")
+	await steps(2)
+	await snap("chest")
+	for title: StringName in [&"Organ_EyeL", &"Bone_Jaw"]:
+		z.take_out(z.model.bits.filter(func(b: Dictionary) -> bool: return b.name == title)[0])
+	await steps(3)
+	_eye = mid(&"Head") + Vector3(0.12, 0.0, 0.42)
+	_look = mid(&"Head")
+	await steps(2)
+	await snap("jaw")
+	z.sever(&"Head")
+	await steps(4)
+	_eye = joint(&"Neck") + Vector3(0.1, 0.35, 0.4)
+	_look = joint(&"Neck")
+	await steps(2)
+	await snap("neck")
+
+
+## The same body at each level of detail, side by side.
+func shot_lod() -> void:
+	RenderingServer.render_loop_enabled = false
+	z.wake()
+	_eye = z.global_position + Vector3(0.0, 1.3, 2.4)
+	_look = z.global_position + Vector3(0, 1.0, 0)
+	await steps(60)
+	z.set_physics_process(false)
+	for far: float in [1.0, 8.0, 20.0]:
+		z.model.set_distance(far)
+		await snap("lod%d" % far)

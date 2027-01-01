@@ -211,7 +211,9 @@ func test_both_knees_make_it_crawl() -> void:
 
 func test_fists_kill_only_through_the_skull() -> void:
 	await stand()
+	hand.global_position = mid(&"Chest") + Vector3(0, 0, 1.0)
 	hand.grip = 1.0
+	await steps(2)
 	for i in 10:
 		var c := mid(&"Chest")
 		hand.global_position = c + Vector3(0, 0, 0.5)
@@ -266,7 +268,7 @@ func test_one_hand_needs_a_deep_cut_first() -> void:
 	hand.grip = 1.0
 	await steps(2)
 	out = (hand.global_position - joint(&"LeftUpperArm")).normalized()
-	await move(hand, hand.global_position + out * 0.3, 1.0)
+	await move(hand, hand.global_position + out * 0.38, 1.0)
 	check(z.wounds.is_gone(&"LeftUpperArm"), "one tug after a deep cut")
 
 
@@ -451,6 +453,17 @@ func test_changing_level_keeps_your_gear() -> void:
 	check(main.player.pack.worn and main.player.pack.contents.size() == 5, "pack still full")
 
 
+func test_days_count_up() -> void:
+	Game.flags.erase(&"day")
+	var heard: Array[int] = []
+	var ear := func(d: int) -> void: heard.append(d)
+	Game.day_started.connect(ear)
+	Game.next_day()
+	Game.day_started.disconnect(ear)
+	check(Game.day == 2 and heard == [2], "day 2 after one night")
+	Game.flags.erase(&"day")
+
+
 func test_every_level_loads() -> void:
 	for id in Game.ORDER:
 		if not Game.has_level(id):
@@ -560,6 +573,40 @@ func test_pack_blocks_a_bite() -> void:
 	check(main.player.health == 100.0, "blocked from the front")
 	main.player.hurt(20.0, main.player.camera.global_position + Vector3(0, 0, 1))
 	check(main.player.health == 80.0, "not from behind")
+
+
+func test_far_bodies_are_lighter() -> void:
+	if z.model.lods.is_empty():
+		return
+	z.model.set_distance(3.0)
+	check(z.model.whole.visible and not z.model._far.visible, "full body up close")
+	z.model.set_distance(20.0)
+	check(not z.model.whole.visible and z.model._far.visible, "light body far away")
+	z.model.open()
+	check(not z.model.whole.visible and not z.model._far.visible and z.model.skins[&"Head"].visible, "pieces once hurt")
+	z.model.set_distance(20.0)
+	check(not z.model._far.visible, "stays in pieces")
+
+
+func test_pieces_bring_their_insides() -> void:
+	if z.model.is_standin:
+		return
+	await stand()
+	var arm := z.sever(&"LeftUpperArm")
+	for n in ["Bone_LeftUpperArm", "Artery_LeftLowerArm", "Bone_LeftHand", "Bone_LeftIndex", "CapEnd_LeftUpperArm"]:
+		check(arm.find_child(n, true, false) != null, "arm has " + n)
+	check(arm.find_child("Bone_LeftShoulder", true, false) == null, "shoulder stays")
+	check(z.model.caps[&"LeftUpperArm"].visible, "stump shows")
+	for title: StringName in [&"Organ_EyeL", &"Part_RightIndex", &"Bone_Jaw"]:
+		var bit: Dictionary = z.model.bits.filter(func(b: Dictionary) -> bool: return b.name == title)[0]
+		var was := z._part_transform(bit.joint) * (bit.centre as Vector3)
+		var item := z.take_out(bit)
+		check(item.global_position.distance_to(was) < 0.01, "%s comes out where it was" % title)
+	check(z.model.caps[&"LeftEye"].visible and not z.can_bite(), "empty socket, no bite")
+	var head := z.sever(&"Head")
+	for n in ["Organ_Brain", "Bone_Skull", "Bone_NeckTop", "Part_Scalp", "Cap_LeftEye", "Organ_EyeR", "Bone_TeethUpper"]:
+		check(head.find_child(n, true, false) != null, "head has " + n)
+	check(head.find_child("Bone_Neck", true, false) == null and z.is_dead(), "neck stays, body dies")
 
 
 func test_slow_motion_slows_the_world_not_your_hands() -> void:

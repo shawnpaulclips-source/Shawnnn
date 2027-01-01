@@ -62,8 +62,21 @@ static func from_body(z: Zombie, bone: StringName, world: Transform3D) -> LimbIt
 	for n: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
 		if _belongs(z.model, n, bone):
 			var was := n.visible
-			n.reparent(sk)
-			n.skeleton = n.get_path_to(sk)
+			if n.skin == null and n.get_parent() is BoneAttachment3D:
+				# Brain, skull, eyes and teeth each ride one bone.
+				var follow: String = n.get_parent().bone_name
+				var seat: BoneAttachment3D = sk.get_node_or_null("On" + follow)
+				if seat == null:
+					seat = BoneAttachment3D.new()
+					seat.name = "On" + follow
+					sk.add_child(seat)
+					seat.bone_name = follow
+				var at := n.transform
+				n.reparent(seat, false)
+				n.transform = at
+			else:
+				n.reparent(sk)
+				n.skeleton = n.get_path_to(sk)
 			n.visible = was
 	if bone == &"Head":
 		limb._jaw_time = Zombie.JAW_SNAP_SECONDS
@@ -78,15 +91,19 @@ static func _belongs(m: ZombieModel, n: MeshInstance3D, bone: StringName) -> boo
 		return joint != bone and _under(m, joint, bone)
 	if title.begins_with("CapEnd_"):
 		return _under(m, StringName(title.trim_prefix("CapEnd_")), bone)
-	for prefix in ["Part_", "Flesh_", "Bone_"]:
+	if title == "Bone_NeckTop":
+		return bone == &"Head"
+	for prefix in ["Part_", "Flesh_", "Bone_", "Artery_"]:
 		if title.begins_with(prefix):
 			title = title.trim_prefix(prefix)
 			break
 	if m.skeleton.find_bone(title) >= 0 or m.skeleton.find_bone(title + "Proximal") >= 0 or title == "Torso":
 		return _under(m, StringName(title), bone)
 	# Anything else goes by the bone its first vertex follows.
-	if n.mesh == null or n.skin == null:
+	if n.mesh == null:
 		return false
+	if n.skin == null:
+		return n.get_parent() is BoneAttachment3D and _under(m, StringName(n.get_parent().bone_name), bone)
 	var arrays := n.mesh.surface_get_arrays(0)
 	if arrays[Mesh.ARRAY_BONES] == null:
 		return false

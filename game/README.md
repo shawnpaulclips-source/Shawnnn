@@ -23,6 +23,8 @@ The player, whatever is in their hands, and the backpack move between levels on 
 ## Game (autoload)
 
 - `Game.player`, `Game.level`, `Game.flags[&"deck"] = &"spared"` for story facts.
+- `Game.day` (starts at 1), `Game.next_day()` and the signal `Game.day_started(day)`. Only the bed calls `next_day()`.
+  Anything that changes over time (zombie brains, loot, objectives) reads `Game.day`, never its own counter.
 - `Game.noise(at, metres)`: every enemy in range hears it. Call it for every gunshot, clap or broken window.
 - `Game.make("weapons/m9_pistol")`: builds a `.tscn` or `.gd` by path. Returns null if nobody has made it yet, so check.
 

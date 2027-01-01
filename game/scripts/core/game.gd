@@ -2,6 +2,8 @@ extends Node
 ## Holds what outlives a level: the player, the story so far, and how to move on.
 
 signal level_changed(id: StringName)
+## The player slept or the story moved on. Zombies get smarter from here.
+signal day_started(day: int)
 
 ## Play order. Each id is a scene at res://world/<id>/<id>.tscn whose root
 ## extends Level. Ids without a scene yet are skipped.
@@ -13,6 +15,10 @@ var level: Level
 var main: Node3D
 ## Story facts, such as flags[&"deck"] = &"spared".
 var flags: Dictionary[StringName, Variant] = {}
+## The shared day count, from 1. Lives in flags so a new run starts over with the rest.
+var day: int:
+	get:
+		return flags.get(&"day", 1)
 
 
 const SLOW := 0.3
@@ -63,6 +69,12 @@ func make(path: String) -> Node3D:
 			return r.instantiate() if r is PackedScene else r.new()
 	push_warning("Nothing at res://%s yet" % path)
 	return null
+
+
+## Call when the player wakes up after a night. Nothing else changes the day.
+func next_day() -> void:
+	flags[&"day"] = day + 1
+	day_started.emit(day)
 
 
 func has_level(id: StringName) -> bool:
