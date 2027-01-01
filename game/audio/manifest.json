@@ -1488,6 +1488,54 @@
    "seconds": 1.92,
    "loop": false,
    "made_from": "placeholder: synthesized panicked breathing"
+  },
+  {
+   "file": "sfx/survivor_footstep_01.wav",
+   "id": "survivor_footstep",
+   "category": "survivor",
+   "seconds": 0.2,
+   "loop": false,
+   "made_from": "synthesized dry boot step"
+  },
+  {
+   "file": "sfx/survivor_footstep_02.wav",
+   "id": "survivor_footstep",
+   "category": "survivor",
+   "seconds": 0.2,
+   "loop": false,
+   "made_from": "synthesized dry boot step"
+  },
+  {
+   "file": "sfx/survivor_footstep_03.wav",
+   "id": "survivor_footstep",
+   "category": "survivor",
+   "seconds": 0.2,
+   "loop": false,
+   "made_from": "synthesized dry boot step"
+  },
+  {
+   "file": "sfx/survivor_footstep_04.wav",
+   "id": "survivor_footstep",
+   "category": "survivor",
+   "seconds": 0.2,
+   "loop": false,
+   "made_from": "synthesized dry boot step"
+  },
+  {
+   "file": "sfx/survivor_footstep_05.wav",
+   "id": "survivor_footstep",
+   "category": "survivor",
+   "seconds": 0.2,
+   "loop": false,
+   "made_from": "synthesized dry boot step"
+  },
+  {
+   "file": "sfx/survivor_footstep_06.wav",
+   "id": "survivor_footstep",
+   "category": "survivor",
+   "seconds": 0.2,
+   "loop": false,
+   "made_from": "synthesized dry boot step"
   }
  ]
 }
