@@ -34,6 +34,8 @@ func set_slow(on: bool) -> void:
 	is_slow = on
 	Engine.time_scale = SLOW if on else 1.0
 	AudioServer.playback_speed_scale = 0.55 if on else 1.0
+	if player:
+		Sfx.play(&"slowmo_in" if on else &"slowmo_out", player.camera.global_position, -4.0, 0.0)
 
 
 func _process(dt: float) -> void:

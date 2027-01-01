@@ -932,7 +932,11 @@ func _update_grips() -> void:
 	for hand in grips:
 		var g := grips[hand]
 		g.at = hand.global_position
-		sim.pins.append({"a": g.a, "b": g.b, "t": g.t, "at": g.at - g.off})
+		var held: Vector3 = g.at - g.off
+		if mode != Mode.DEAD:
+			# You can drag it around, but not hoist a struggling body into the air.
+			held.y = minf(held.y, sim.target[g.a].lerp(sim.target[g.b], g.t).y + 0.10)
+		sim.pins.append({"a": g.a, "b": g.b, "t": g.t, "at": held})
 		if g.joint == &"":
 			continue
 		var out: Vector3 = g.out
