@@ -124,6 +124,8 @@ func _prepare() -> void:
 			if not is_standin:
 				n.material_override = _raw_end()
 			n.visible = false
+		elif title.begins_with("Break"):
+			n.visible = false # Shown by whatever breaks the bone.
 		elif title.begins_with("Organ_Eye") or title.begins_with("Eye"):
 			eyes.append(n)
 			if not is_standin:
