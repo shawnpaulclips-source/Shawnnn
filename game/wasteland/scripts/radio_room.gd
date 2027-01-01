@@ -33,9 +33,12 @@ var _told := ""
 var _card: Node3D
 
 
+func _init() -> void:
+	look = RadSky.Look.NIGHT
+
+
 func build() -> void:
 	here = "RADIO ROOM"
-	look = RadSky.Look.NIGHT
 	ground_heat = 0.04
 	area = Rect2(-17, -26, 34, 44)
 	start = Transform3D(Basis.IDENTITY, Vector3(0, 0, 3.2))
@@ -124,7 +127,11 @@ func retry(player: Player) -> void:
 	_line.stop()
 	_clear_answers()
 	for s in spots:
-		s.done = false
+		if s.has("when"):
+			if s.enemy != null and is_instance_valid(s.enemy):
+				_remove(s.enemy)
+			s.enemy = null
+			s.done = false
 	_raise_all()
 	front.strength = 9
 	back.strength = 9
@@ -172,6 +179,9 @@ func _make_breaker(h: WLHouse) -> void:
 	for z: float in [-0.08, 0.08]:
 		Props._add(breaker, Props._box(0.02, 0.24, 0.02), Props._mat(Color(0.2, 0.2, 0.2), 0.4, 0.7), Vector3(0.09, 0.0, z), Vector3(0, 0, 0.9))
 	_place_breaker()
+	lamp_light(at + Vector3(-0.5, 0.75, 0), Color(1.0, 0.62, 0.2), 0.9, 3.5)
+	h.use(&"in")
+	b.box(at + Vector3(-0.02, 0.62, 0), Vector3(0.08, 0.05, 0.12), &"plain", Color(1.0, 0.7, 0.3, 0.3), Basis.IDENTITY, false, 1.6, 3.0)
 
 
 func _place_breaker() -> void:
