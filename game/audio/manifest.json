@@ -1432,6 +1432,62 @@
    "seconds": 4.0,
    "loop": false,
    "made_from": "synthesized"
+  },
+  {
+   "file": "sfx/survivor_hurt_01.wav",
+   "id": "survivor_hurt",
+   "category": "survivor",
+   "seconds": 0.61,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/survivor_hurt_02.wav",
+   "id": "survivor_hurt",
+   "category": "survivor",
+   "seconds": 0.5,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/survivor_hurt_03.wav",
+   "id": "survivor_hurt",
+   "category": "survivor",
+   "seconds": 0.56,
+   "loop": false,
+   "made_from": "placeholder: zombie_hurt pitched up"
+  },
+  {
+   "file": "sfx/survivor_death_01.wav",
+   "id": "survivor_death",
+   "category": "survivor",
+   "seconds": 1.87,
+   "loop": false,
+   "made_from": "placeholder: zombie_death pitched up"
+  },
+  {
+   "file": "sfx/survivor_death_02.wav",
+   "id": "survivor_death",
+   "category": "survivor",
+   "seconds": 2.07,
+   "loop": false,
+   "made_from": "placeholder: zombie_death pitched up"
+  },
+  {
+   "file": "sfx/survivor_scared_01.wav",
+   "id": "survivor_scared",
+   "category": "survivor",
+   "seconds": 2.13,
+   "loop": false,
+   "made_from": "placeholder: synthesized panicked breathing"
+  },
+  {
+   "file": "sfx/survivor_scared_02.wav",
+   "id": "survivor_scared",
+   "category": "survivor",
+   "seconds": 1.92,
+   "loop": false,
+   "made_from": "placeholder: synthesized panicked breathing"
   }
  ]
 }
