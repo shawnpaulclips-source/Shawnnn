@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dppnu1x12vl"
-path.s3tc="res://.godot/imported/gore_noise.png-022b72c49a12a8b0371152c9b3a286db.s3tc.ctex"
-path.etc2="res://.godot/imported/gore_noise.png-022b72c49a12a8b0371152c9b3a286db.etc2.ctex"
+path="res://.godot/imported/gore_noise.png-022b72c49a12a8b0371152c9b3a286db.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://shaders/gore/textures/gore_noise.png"
-dest_files=["res://.godot/imported/gore_noise.png-022b72c49a12a8b0371152c9b3a286db.s3tc.ctex", "res://.godot/imported/gore_noise.png-022b72c49a12a8b0371152c9b3a286db.etc2.ctex"]
+dest_files=["res://.godot/imported/gore_noise.png-022b72c49a12a8b0371152c9b3a286db.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

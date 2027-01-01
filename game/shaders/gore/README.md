@@ -28,14 +28,17 @@ Call it before code that stores materials. It returns the materials, so you can 
 | `has_rest` | `false` on rigid meshes without `CUSTOM0` (`dress()` sets it) |
 | `skin_a`, `skin_b`, `rot_glow` | Colours when there is no texture |
 
-Wounds use the same uniforms as `shaders/flesh.gdshader`. Negative depth is an old wound and oozes black.
+`body` is for a body that has been opened. `body_intact` has the same uniforms but 4 painted wounds and no holes, and is
+much cheaper: use `GoreLook.make(&"body_intact", ...)` or swap a material's `shader` until the first cut.
+
+Wounds use the same uniforms as `shaders/flesh.gdshaderinc`. Negative depth is an old wound and oozes black.
 A capsule that runs right through the body at depth 1 leaves a hole you can see through.
 `GoreLook.open_wounds(owner, materials, first_index)` makes wounds from that index on curl open over 2.5 seconds.
 `GoreLook.peel_strip(length, width)` is a strip of skin; raise its material's `peeled` from 0 to 1 as the blade drags.
 
 ## Blood on the world: `GoreFX`
 
-Same `spray(at, dir, amount)` and `drip(at)` as `scripts/core/gore.gd`, with an optional colour at the end, plus:
+Same `spray(at, dir, amount)`, `drip(at)` and `warm_up(camera)` as `scripts/core/gore.gd`, with an optional colour at the end, plus:
 
 ```gdscript
 Gore.pool(at, width)                                   # spreads under a body
@@ -77,5 +80,5 @@ It brings its own WorldEnvironment and sun, so a level must not have another.
 
 ## Not yet known
 
-Frame rate on a real Quest 3. If it is too slow, drop `haze` first, then use `flesh.gdshader` on distant bodies.
+Frame rate on a real Quest 3. If it is too slow, drop `haze` first, then use `flesh_intact.gdshader` on distant bodies.
 `tools/make_textures.py` bakes the textures.

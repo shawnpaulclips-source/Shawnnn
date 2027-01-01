@@ -34,7 +34,8 @@ void fragment() {
 	col = mix(col, lit, c * smoothstep(0.0, 0.12, up));
 	col += glow * (halo * 0.28 + pow(sun, 260.0) * 0.9 * (1.0 - c * 0.7));
 	if (aurora > 0.0) {
-		float veil = texture(gore_noise, vec2(atan(d.x, d.z) * 0.637, up * 0.25 + TIME * 0.004)).r;
+		// Fixed detail level: atan jumps behind the player, which would draw a seam.
+		float veil = textureLod(gore_noise, vec2(atan(d.x, d.z) * 0.63661977, up * 0.25 + TIME * 0.004), 1.0).r;
 		veil = smoothstep(0.45, 0.95, veil);
 		col += vec3(0.20, 0.95, 0.30) * aurora * veil * smoothstep(0.05, 0.25, up) * (1.0 - smoothstep(0.25, 0.75, up)) * 0.30;
 	}
