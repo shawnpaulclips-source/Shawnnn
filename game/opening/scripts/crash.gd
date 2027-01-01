@@ -356,14 +356,18 @@ func _story() -> void:
 			Sfx.play(&"heartbeat", player.camera.global_position, 4.0, 0.0)
 	stage = Stage.STRAPPED
 	_ring_out()
-	await wait(2.0)
+	var cut := func() -> bool: return stage == Stage.HURT
+	await until(cut, 2.0)
 	talk.start("C01")
-	await wait(4.0)
-	talk.hint("You are strapped in.\nCut the strap across your chest with your knife, or grab it and pull.", 14.0)
+	await until(cut, 4.0)
+	if stage != Stage.HURT:
+		talk.hint("You are strapped in.\nCut the strap across your chest with your knife, or grab it and pull.", 14.0)
 	await until(func() -> bool: return stage == Stage.HURT, 45.0)
-	_free_strap()
-	await wait(1.4)
-	talk.hint("There is metal in your leg. Grab it and pull it out.", 12.0)
+	if stage != Stage.HURT:
+		_free_strap()
+	await wait(0.6)
+	if shard.held_by == null:
+		talk.hint("There is metal in your leg. Grab it and pull it out.", 12.0)
 	await until(func() -> bool: return shard.held_by != null, 40.0)
 	await _pull_shard()
 	stage = Stage.RISING
@@ -445,13 +449,13 @@ func _step_strap() -> void:
 				var p := c.affine_inverse() * (h.item.global_transform * h.item.blade_base.lerp(h.item.blade_tip, t))
 				if absf(p.x) < 0.38 and absf(p.y) < 0.07 and absf(p.z) < 0.07 and h.velocity.length() > 0.15:
 					Sfx.play(&"knife_slice", c.origin, -2.0)
-					stage = Stage.HURT
+					_free_strap()
 					return
 		elif h.item == null and h.is_fist() and absf(at.x) < 0.42 and at.length() < 0.5 and h.velocity.length() > 0.6:
 			_strap_pull += 1.0 / 72.0
 			h.buzz(0.6, 0.03)
 			if _strap_pull > 0.5:
-				stage = Stage.HURT
+				_free_strap()
 				return
 
 

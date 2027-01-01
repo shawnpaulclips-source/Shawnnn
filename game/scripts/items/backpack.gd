@@ -216,6 +216,8 @@ func _settle() -> void:
 		b.position.y = low
 		done.append(b)
 		c.set_meta("rest", b)
+		# Two tweens on one item fight, and the loser keeps running after it leaves the pack.
+		(c.get_meta("settle") as Tween).kill()
 		var t := c.create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		t.tween_property(c, "position", b.get_center(), 0.16)
 		c.set_meta("settle", t)
