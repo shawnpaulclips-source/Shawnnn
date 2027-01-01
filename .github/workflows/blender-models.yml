@@ -1,0 +1,37 @@
+name: Build 3D models
+on:
+  push:
+    paths: ["blender/**", ".github/workflows/blender-models.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: blender
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Blender system libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
+      - name: Install Blender and plug-ins
+        run: ./setup.sh
+      - name: Test the fault checker
+        run: .venv/bin/python test_kit.py
+      - name: Build models
+        run: .venv/bin/python build.py
+      - name: Check the zombie in the game folder
+        run: .venv/bin/python zombie/check.py
+      - name: Rebuild the zombie from its scripts and check it again
+        run: .venv/bin/python zombie/make.py && .venv/bin/python zombie/check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: models
+          path: blender/out/
+          if-no-files-found: ignore

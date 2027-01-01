@@ -1,0 +1,6 @@
+.venv/
+node_modules/
+addons/
+out/
+__pycache__/
+zombie/out/
