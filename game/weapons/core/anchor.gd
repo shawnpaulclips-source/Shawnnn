@@ -10,7 +10,7 @@ var seconds := 0.0
 
 ## Takes hold of whatever part of `e` is at this node. False if nothing is there.
 func hold_on(e: Enemy) -> bool:
-	if e.grab(self, global_position):
+	if e.hold_part(self, global_position):
 		gripping = e
 		return true
 	return false

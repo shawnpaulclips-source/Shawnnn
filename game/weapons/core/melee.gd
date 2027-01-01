@@ -12,10 +12,29 @@ var breaks := false
 var broken := false
 var wall_sound: StringName = &"metal_bar_hit"
 var chop_sound: StringName = &""
-## A second grip may go anywhere along the shaft up to here, in item space.
-var shaft_end := Vector3.ZERO
 
 var _in_flesh := false
+
+
+## Call after build(). Lets it be held anywhere along `back` to `front` metres from
+## the grip, either way up and either way round.
+func set_handle(back: float, front: float, radius: float) -> void:
+	var g := mark(&"Grip")
+	var a := g + Vector3(0, 0, back)
+	var b := g - Vector3(0, 0, front)
+	add_grip(&"handle", a, b, rolls(Basis.IDENTITY, 2), radius)
+	add_grip(&"handle", a, b, rolls(Basis(Vector3.UP, PI), 2), radius)
+	npc_damage = clampf(9.0 + mass * 7.0, 9.0, 32.0)
+
+
+## A or X. Short ones turn to an icepick grip, long ones roll to their other face.
+func flip() -> void:
+	turn = turn * Basis(Vector3.BACK if marks.has(&"Grip2") or marks.has(&"Hook") else Vector3.UP, PI)
+	hold = Transform3D(turn, -(turn * held_point))
+	_grip = hold
+	_have_before = false
+	follow()
+	buzz(0.2, 0.03)
 
 
 ## Call after build(). Gives it an edge from its EdgeA to EdgeB marks.
@@ -23,14 +42,14 @@ func sharpen_up(passes: float) -> void:
 	bite = passes
 	blade_base = mark(&"EdgeA")
 	blade_tip = mark(&"EdgeB")
+	npc_cuts = true
 
 
 func support_point(to: Vector3) -> Vector3:
 	if not marks.has(&"Grip2"):
 		return Vector3.INF
-	var a := mark(&"Grip")
-	var p := Geometry3D.get_closest_point_to_segment(to, a + Vector3(0, 0, 0.16), mark(&"Grip2") + Vector3(0, 0, -0.1))
-	return p if p.distance_to(a) > 0.07 else Vector3.INF
+	var p := Geometry3D.get_closest_point_to_segment(to, mark(&"Grip") + Vector3(0, 0, 0.16), mark(&"Grip2") + Vector3(0, 0, -0.1))
+	return p if p.distance_to(held_point) > 0.07 else Vector3.INF
 
 
 func sharpness() -> float:
@@ -70,7 +89,7 @@ func wear_down(amount := 1.0) -> void:
 		return
 	condition = maxf(0.0, condition - amount / lasts)
 	worn()
-	if condition == 0.0 and breaks:
+	if condition < 0.01 and breaks:
 		snap()
 
 

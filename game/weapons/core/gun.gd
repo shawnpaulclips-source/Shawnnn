@@ -69,8 +69,21 @@ func _init() -> void:
 func set_gun(tilt: float) -> void:
 	muzzle = mark(&"Muzzle")
 	# The barrel leaves over the knuckles, which face -Y in the hand.
-	turn = Basis(Vector3.RIGHT, -PI / 2 + tilt)
+	var fist := Basis(Vector3.RIGHT, -PI / 2 + tilt)
+	add_grip(&"pistol", mark(&"Grip"), mark(&"Grip"), [fist], 0.019)
+	if mass > 2.0:
+		# Carried by the fore-end: the fist goes round the barrel, any way up.
+		var f := mark(&"Grip2")
+		add_grip(&"fore", f + Vector3(0, 0, 0.07), f - Vector3(0, 0, 0.09), rolls(Basis.IDENTITY, 4), 0.025)
+		add_grip(&"fore", f + Vector3(0, 0, 0.07), f - Vector3(0, 0, 0.09), rolls(Basis(Vector3.UP, PI), 4), 0.025)
+	else:
+		# Turned round to hit with the butt.
+		var m := mark(&"Grip2").lerp(muzzle, 0.6)
+		add_grip(&"handle", m, m, rolls(Basis(Vector3.UP, PI), 2), 0.016)
+	turn = fist
+	grip_kind = &"pistol"
 	set_hold()
+	npc_damage = 15.0
 
 
 func feed(mag_file: String) -> void:
@@ -82,11 +95,27 @@ func feed(mag_file: String) -> void:
 # --- Firing -------------------------------------------------------------------
 
 func use() -> void:
-	pull_trigger()
+	if grip_kind == &"pistol":
+		pull_trigger()
+
+
+## Held by the barrel, and the free hand closes on the pistol grip: it changes
+## hands, and the first one stays as support.
+func _update_support() -> void:
+	var o := other_hand()
+	if grip_kind != &"pistol" and o and o.is_fist() and not _other_closed and o.item == null and o.gripping == null \
+			and o.global_position.distance_to(at(&"Grip")) < 0.1:
+		var first: Hand = held_by
+		first.item = null
+		o.take(self)
+		support = first
+		support_mark = mark(&"Grip2")
+		return
+	super._update_support()
 
 
 func pull_trigger() -> bool:
-	if open or _rack > 0.3 and action != Action.PUMP:
+	if open or (_racker and _rack > 0.3):
 		return false
 	if not ready_to_fire():
 		_click()
@@ -433,6 +462,12 @@ func support_point(to: Vector3) -> Vector3:
 	return super.support_point(to)
 
 
+func grabbed(hand: Node3D) -> void:
+	super.grabbed(hand)
+	# The hand that was working the slide may be this one.
+	_racker = null
+
+
 func released(velocity: Vector3, spin: Vector3) -> void:
 	if _racked:
 		rack_forward()
@@ -456,7 +491,7 @@ func _physics_process(dt: float) -> void:
 	_since += dt
 	_rise = lerpf(_rise, 0.0, minf(1.0, dt * 11.0))
 	_push = lerpf(_push, 0.0, minf(1.0, dt * 16.0))
-	if held_by is Hand:
+	if held_by is Hand and grip_kind == &"pistol":
 		_rack_hand()
 		_reload_from_other_hand()
 		if automatic > 0.0 and held_by.trigger > 0.6 and _since >= automatic and _since < 1.0 and ready_to_fire():

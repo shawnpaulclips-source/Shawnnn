@@ -7,8 +7,8 @@ from parts import finish, kit, picture
 import guns
 import melee
 
-SMALL = {"round_9mm", "round_556", "round_357", "round_308", "shell_12g", "shell_flare", "nail_strip", "whetstone", "ammo_box"}
-MEDIUM = {"mag_m9", "mag_m4", "fuel_can", "flashlight", "rib", "screwdriver"}
+SMALL = {"nail", "pencil", "round_9mm", "round_556", "round_357", "round_308", "shell_12g", "shell_flare", "nail_strip", "whetstone", "ammo_box"}
+MEDIUM = {"mag_m9", "mag_m4", "fuel_can", "flashlight", "rib", "rock", "board", "screwdriver"}
 MODELS = {n: f for m in (guns, melee) for n, f in inspect.getmembers(m, inspect.isfunction)
           if f.__module__ == m.__name__ and not n.startswith("_") and n not in ("rail", "guard", "trigger")}
 
