@@ -91,7 +91,7 @@ func _from_scene(root: Node3D, parent: Node3D) -> void:
 
 func _prepare() -> void:
 	if _shader == null:
-		_shader = load("res://shaders/flesh.gdshader")
+		_shader = GoreLook.shader(&"body")
 	brain_centre = rest[&"Head"].lerp(rest[&"HeadTop"], 0.62)
 	eye_centre = rest[&"Head"].lerp(rest[&"HeadTop"], 0.5) + Vector3(0, 0, 0.085)
 	for n: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
@@ -100,12 +100,22 @@ func _prepare() -> void:
 			_prepare_skin(n, title.trim_prefix("Part_"))
 		elif title.begins_with("CapEnd_"):
 			cap_ends[StringName(title.trim_prefix("CapEnd_"))] = n
+			if not is_standin:
+				n.material_override = _raw_end()
 			n.visible = false
 		elif title.begins_with("Cap_"):
 			caps[StringName(title.trim_prefix("Cap_"))] = n
+			if not is_standin:
+				n.material_override = _raw_end()
 			n.visible = false
 		elif title.begins_with("Organ_Eye") or title.begins_with("Eye"):
 			eyes.append(n)
+			if not is_standin:
+				var old := n.get_active_material(0)
+				var tex: Texture2D = old.albedo_texture if old is BaseMaterial3D else null
+				n.material_override = GoreLook.make(&"eye", {"has_albedo": tex != null, "albedo_tex": tex})
+		elif title.begins_with("Bone_Teeth") or title == "Organ_Tongue":
+			pass # Seen through the open mouth, so always drawn.
 		elif title.begins_with("Organ_") or title.begins_with("Rib_") or title.begins_with("Bone_"):
 			inside.append(n)
 			n.visible = false
@@ -130,7 +140,7 @@ func _prepare() -> void:
 static func _bit_kind(title: String) -> StringName:
 	if title.begins_with("Organ_Eye"):
 		return &"eye"
-	if title.begins_with("Organ_") and title != "Organ_Brain":
+	if title.begins_with("Organ_") and title not in ["Organ_Brain", "Organ_Tongue"]:
 		return &"organ"
 	if title.begins_with("Rib_"):
 		return &"rib"
@@ -171,6 +181,12 @@ func rest_centre(n: MeshInstance3D) -> Vector3:
 	if n.skin == null and n.get_parent() is BoneAttachment3D:
 		return skeleton.get_bone_global_rest(skeleton.find_bone(n.get_parent().bone_name)) * (n.transform * c)
 	return c
+
+
+static func _raw_end() -> ShaderMaterial:
+	var m := GoreLook.body(true)
+	m.set_shader_parameter("has_rest", false)
+	return m
 
 
 func _prepare_skin(n: MeshInstance3D, bone: String) -> void:
@@ -285,7 +301,7 @@ func _merged() -> ArrayMesh:
 		var at := out.get_surface_count() - 1
 		if key.begins_with("skin"):
 			var mat: ShaderMaterial = g.mat.duplicate()
-			mat.shader = load("res://shaders/flesh_intact.gdshader")
+			mat.shader = GoreLook.shader(&"body_intact")
 			out.surface_set_material(at, mat)
 			out.surface_set_name(at, "skin%d" % at)
 		else:
