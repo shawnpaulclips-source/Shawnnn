@@ -67,7 +67,7 @@ func _process(dt: float) -> void:
 	if not seen or _since < 0.2:
 		return
 	_since = 0.0
-	var values := [survival.hunger, survival.thirst, survival.stamina, survival.blood, survival.radiation]
+	var values := [survival.hunger, survival.thirst, survival.player.stamina * 100.0, survival.blood, survival.radiation]
 	for k in _bars.size():
 		var v := clampf(values[k] / 100.0, 0.01, 1.0)
 		_bars[k].scale.x = v

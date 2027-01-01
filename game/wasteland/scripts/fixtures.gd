@@ -170,7 +170,7 @@ class Phone extends Item:
 
 
 ## Something you press with a finger or a fist.
-class Button extends Node3D:
+class Press extends Node3D:
 	signal pressed
 	var reach := 0.07
 	var _down := true

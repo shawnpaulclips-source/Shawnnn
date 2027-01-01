@@ -37,7 +37,7 @@ static func add(b: WLBuild, at: Vector3, yaw: float, pose: StringName, kind: Str
 	var local := Transform3D(Basis(Vector3.UP, yaw), at)
 	var rooms := b.rooms
 	# Rooms are described in the house's space, so carry the answer over.
-	b.rooms = [AABB(Vector3.ONE * -9, Vector3.ONE * 18)] if b.indoors(at + Vector3.UP * 0.5) else ([] as Array[AABB])
+	b.all_indoors(b.indoors(at + Vector3.UP * 0.5))
 	b.xf = was * local
 	_body(b, POSES[pose], kind, seed_by)
 	b.xf = was

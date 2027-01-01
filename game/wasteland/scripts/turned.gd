@@ -21,22 +21,21 @@ func _ready() -> void:
 ## Burnt, pale or green, without touching anyone else's material.
 func dye(color: Color) -> void:
 	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		if not String(m.name).begins_with("Part_"):
-			continue
-		var mat := m.material_override if m.material_override else m.get_active_material(0)
-		if mat is StandardMaterial3D:
-			mat = mat.duplicate()
-			mat.albedo_color = mat.albedo_color * color
-			m.material_override = mat
-		elif mat is ShaderMaterial:
-			mat = mat.duplicate()
-			for p in ["tint", "skin_color", "base"]:
-				var v: Variant = mat.get_shader_parameter(p)
-				if v is Color:
-					mat.set_shader_parameter(p, (v as Color) * color)
-				elif v is Vector3:
-					mat.set_shader_parameter(p, (v as Vector3) * Vector3(color.r, color.g, color.b))
-			m.material_override = mat
+		if m.material_override is ShaderMaterial:
+			_dye(m.material_override, color)
+		for s in m.get_surface_override_material_count():
+			if m.get_surface_override_material(s) is ShaderMaterial:
+				_dye(m.get_surface_override_material(s), color)
+
+
+func _dye(mat: ShaderMaterial, color: Color) -> void:
+	if mat.get_shader_parameter("is_meat"):
+		return
+	mat.set_shader_parameter("skin_a", Color(0.30, 0.33, 0.24) * color)
+	mat.set_shader_parameter("skin_b", Color(0.17, 0.12, 0.11) * color)
+	mat.set_shader_parameter("corrosion", 0.25 + 0.6 * randf())
+	# Used once the richer body shader is in place.
+	mat.set_shader_parameter("burn", 1.0 if color.get_luminance() < 0.4 else 0.0)
 
 
 func wake() -> void:

@@ -21,18 +21,16 @@ var rain := 0.0
 var here := "HERE"
 var rng := RandomNumberGenerator.new()
 
-var _sun: DirectionalLight3D
-var _env: Environment
-var _dome: ShaderMaterial
-var _dome_node: MeshInstance3D
-var _ash: CPUParticles3D
-var _drops: CPUParticles3D
+var look := RadSky.Look.DAY
+var sky: RadSky
+var _sun_full := 1.0
+var _ambient_full := 0.5
+var _raining := false
 var _rain_sound: AudioStreamPlayer
 var _weather := 130.0
 var _bolt := 8.0
 var _thunder := -1.0
-var _flash := 0.0
-var _look := 0.0
+var _dim := 0.0
 var _crowd: Node3D
 var _crowd_shown := 0
 var _prints: WLTracks
@@ -79,6 +77,7 @@ func begin(player: Player) -> void:
 	player.camera.far = 90.0
 	if not player.fell.is_connected(_note_fall):
 		player.fell.connect(_note_fall)
+	_raise_all()
 
 
 func _exit_tree() -> void:
@@ -89,69 +88,22 @@ func _exit_tree() -> void:
 # --- Sky and weather ----------------------------------------------------------
 
 func _make_sky() -> void:
-	_env = Environment.new()
-	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.16, 0.085, 0.05)
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.62, 0.48, 0.4)
-	_env.ambient_light_energy = 0.55
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.27, 0.135, 0.07)
-	_env.fog_density = 0.016
-	var w := WorldEnvironment.new()
-	w.environment = _env
-	add_child(w)
-	_sun = DirectionalLight3D.new()
-	_sun.light_color = Color(1.0, 0.62, 0.36)
-	_sun.light_energy = 0.9
-	_sun.basis = Basis.looking_at(-Vector3(0.4, 0.55, 0.5))
-	add_child(_sun)
-	var ball := SphereMesh.new()
-	ball.radius = 70.0
-	ball.height = 140.0
-	ball.radial_segments = 32
-	ball.rings = 16
-	_dome = ShaderMaterial.new()
-	_dome.shader = load("res://wasteland/sky.gdshader")
-	_dome.set_shader_parameter("noise_tex", ZombieModel.noise())
-	_dome.render_priority = -100
-	_dome_node = Props._add(self, ball, _dome, Vector3.ZERO)
-	_ash = _falling(44, 9.0, Vector3(0, -0.28, 0), Vector2(0.018, 0.018), Color(0.62, 0.57, 0.52, 0.8), true)
-	_drops = _falling(90, 0.9, Vector3(0.6, -9.0, 0), Vector2(0.006, 0.32), Color(0.05, 0.045, 0.045, 0.75), false)
-	_drops.emitting = false
+	sky = RadSky.new()
+	sky.look = look
+	add_child(sky)
+	var s: Dictionary = RadSky.LOOKS[look]
+	_sun_full = s.sun_energy
+	_ambient_full = s.ambient_energy
+	var m := WLBuild.material()
+	m.set_shader_parameter("sun_dir", sky.sun.basis.z)
+	m.set_shader_parameter("sun_color", s.sun)
+	m.set_shader_parameter("sky_color", (s.horizon as Color).lerp(s.ambient, 0.5))
 	_rain_sound = AudioStreamPlayer.new()
 	if Sfx._bank.has(&"rain_loop"):
 		_rain_sound.stream = Sfx._bank[&"rain_loop"][0]
 		_rain_sound.stream.loop = true
 	_rain_sound.volume_db = -60.0
 	add_child(_rain_sound)
-
-
-func _falling(n: int, life: float, speed: Vector3, size: Vector2, color: Color, drift: bool) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.amount = n
-	p.lifetime = life
-	p.preprocess = life
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(7, 1.5 if not drift else 2.5, 7)
-	p.gravity = Vector3.ZERO
-	p.direction = speed.normalized()
-	p.spread = 25.0 if drift else 1.0
-	p.initial_velocity_min = speed.length() * 0.8
-	p.initial_velocity_max = speed.length() * 1.3
-	p.local_coords = false
-	var q := QuadMesh.new()
-	q.size = size
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED if drift else BaseMaterial3D.BILLBOARD_FIXED_Y
-	m.albedo_color = color
-	q.material = m
-	p.mesh = q
-	add_child(p)
-	return p
 
 
 func is_inside(at: Vector3) -> bool:
@@ -163,26 +115,21 @@ func is_inside(at: Vector3) -> bool:
 
 func _weather_step(dt: float) -> void:
 	var head := Game.player.camera.global_position
-	_dome_node.global_position = head
-	_ash.global_position = head + Vector3(0, 1.0, 0)
-	_drops.global_position = head + Vector3(0, 4.5, 0)
 	var in_now := is_inside(head)
 	if in_now != _inside:
 		_inside = in_now
-		_ash.visible = not in_now
-		_drops.visible = not in_now
+		sky._fall.visible = not in_now and RadSky.LOOKS[look].ash > 0.0
 	if storms:
 		_weather -= dt
 		if _weather <= 0.0:
-			_weather = 85.0 if rain <= 0.01 else 170.0
-			if rain <= 0.01:
+			_weather = 85.0 if not _raining else 170.0
+			_raining = not _raining
+			if _raining:
 				_rain_sound.play()
-				_drops.emitting = true
-				rain = 0.02
-			else:
-				_drops.emitting = false
-	var want := 1.0 if _drops.emitting else 0.0
-	rain = move_toward(rain, want, dt * 0.12)
+	rain = move_toward(rain, 1.0 if _raining else 0.0, dt * 0.12)
+	if sky.raining != (rain > 0.25):
+		sky.raining = rain > 0.25
+		sky._fall.visible = not _inside
 	_rain_sound.volume_db = linear_to_db(maxf(0.001, rain * (0.25 if in_now else 0.7)))
 	if rain <= 0.0 and _rain_sound.playing:
 		_rain_sound.stop()
@@ -194,30 +141,24 @@ func _weather_step(dt: float) -> void:
 		_thunder -= dt
 		if _thunder <= 0.0:
 			Sfx.play(&"thunder", head + Vector3(8, 6, -8), 4.0)
-	_flash = move_toward(_flash, 0.0, dt * 4.5)
-	_look = move_toward(_look, 1.0 if in_now else 0.0, dt * 2.0)
-	var day := sunlight() * (1.0 - rain * 0.45)
-	_sun.light_energy = (0.9 * day + _flash * 2.5) * (1.0 - _look * 0.92)
-	_env.ambient_light_energy = lerpf(0.55, 0.3, _look) * lerpf(0.55, 1.0, day) + _flash * 0.5
-	_env.fog_density = lerpf(0.016, 0.03, rain)
-	_dome.set_shader_parameter("storm", rain)
-	_dome.set_shader_parameter("flash", _flash)
-	_dome.set_shader_parameter("day", sunlight())
+	_dim = move_toward(_dim, 1.0 if in_now else 0.0, dt * 2.0)
+	var day := 1.0 - rain * 0.45
+	var flash := sky._flash
+	# People and things indoors get no sun. Walls work that out for themselves.
+	sky.sun.light_energy = (_sun_full * day + flash * 3.0) * (1.0 - _dim * 0.94)
+	sky.environment.ambient_light_energy = _ambient_full * day * lerpf(1.0, 0.8, _dim)
+	sky.radiation = clampf(survival.radiation / 100.0 * 0.35 + survival.hot * 0.12 + rain * 0.15, 0.0, 1.0)
 	var m := WLBuild.material()
-	m.set_shader_parameter("sun", day + _flash * 2.5)
+	m.set_shader_parameter("sun", _sun_full * day * 0.8 + flash * 2.5)
 	m.set_shader_parameter("wet", rain)
 	if _crowd:
-		_crowd.visible = _flash > 0.25 and _crowd_shown > 0
-
-
-func sunlight() -> float:
-	return 1.0
+		_crowd.visible = flash > 0.3 and _crowd_shown > 0
 
 
 ## One white second. The first time it shows you who is standing in the road.
 func lightning() -> void:
 	_bolt = rng.randf_range(9.0, 22.0)
-	_flash = 1.0
+	sky.strike()
 	_thunder = rng.randf_range(0.4, 2.2)
 	_crowd_shown = 0
 	if not _inside and _place_crowd():
@@ -245,6 +186,31 @@ func creature(path: String, at: Vector3, yaw := 0.0, near := 18.0) -> Dictionary
 var _mind := 0.0
 
 
+## Makes everybody behind the fade, because making a body takes long enough to
+## stutter. They stay parked, costing nothing, until the player gets near.
+func _raise_all() -> void:
+	for s in spots:
+		if s.enemy == null and not s.done and not s.has("late"):
+			var e := raise(s)
+			if e is Zombie:
+				# Let it settle into its pose before anyone can see it.
+				for k in 120:
+					e._physics_process(1.0 / 72.0)
+			if e:
+				_park(s, true)
+
+
+func _park(s: Dictionary, parked: bool) -> void:
+	var e: Enemy = s.enemy
+	s.parked = parked
+	e.visible = not parked
+	e.process_mode = Node.PROCESS_MODE_DISABLED if parked else Node.PROCESS_MODE_INHERIT
+	if parked:
+		e.remove_from_group("enemies")
+	elif not e.is_in_group("enemies"):
+		e.add_to_group("enemies")
+
+
 func _mind_spots(dt: float) -> void:
 	_mind -= dt
 	if _mind > 0.0:
@@ -256,28 +222,23 @@ func _mind_spots(dt: float) -> void:
 		if not e.is_dead():
 			awake += 1
 	for s in spots:
-		var e: Variant = s.enemy
-		if e != null:
-			if not is_instance_valid(e):
-				s.enemy = null
-				s.done = true
-				continue
-			var far := (e as Enemy).global_position.distance_to(me)
-			if e.is_dead():
-				if far > 16.0:
-					_remove(e)
-					s.done = true
-					s.enemy = null
-			elif far > s.near + 14.0 and not s.has("keep"):
+		if s.done or s.enemy == null:
+			continue
+		if not is_instance_valid(s.enemy):
+			s.done = true
+			continue
+		var e: Enemy = s.enemy
+		var far := (e.global_position if not s.get("parked", false) else s.at as Vector3).distance_to(me)
+		if s.get("parked", false):
+			if awake < MOST_AWAKE and far < s.near and (not s.has("when") or (s.when as Callable).call()):
+				awake += 1
+				_park(s, false)
+		elif e.is_dead():
+			if far > 18.0:
 				_remove(e)
-				s.enemy = null
-			continue
-		if s.done or awake >= MOST_AWAKE or (s.at as Vector3).distance_to(me) > s.near:
-			continue
-		if s.has("when") and not (s.when as Callable).call():
-			continue
-		awake += 1
-		raise(s)
+				s.done = true
+		elif far > s.near + 14.0 and not s.has("keep"):
+			_park(s, true)
 
 
 func raise(s: Dictionary) -> Enemy:
@@ -328,6 +289,16 @@ func _note_fall() -> void:
 		_fell_at = Game.player.global_position
 
 
+## Is anybody still up inside this space, seen or not?
+func occupied(where: AABB, frame := Transform3D.IDENTITY) -> bool:
+	var back := frame.affine_inverse()
+	for s in spots:
+		if not s.done and s.enemy != null and is_instance_valid(s.enemy) and not s.enemy.is_dead() and not s.enemy.has_meta("friend") \
+				and where.has_point(back * (s.enemy.global_position as Vector3)):
+			return true
+	return false
+
+
 func safe_start() -> Transform3D:
 	return start
 
@@ -338,9 +309,10 @@ func retry(player: Player) -> void:
 	WLHandle.drop_all(player)
 	survival.patch_up()
 	for s in spots:
-		if s.enemy and is_instance_valid(s.enemy) and not s.enemy.is_dead() and not s.has("keep"):
+		if s.enemy != null and is_instance_valid(s.enemy) and not s.enemy.is_dead() and not s.has("keep"):
 			_remove(s.enemy)
 			s.enemy = null
+	_raise_all()
 	start = safe_start()
 	if _fell_at == Vector3.INF:
 		return
@@ -456,10 +428,17 @@ func loose(item: Node3D, at: Vector3, yaw := 0.0, asleep := true) -> Node3D:
 	if item == null:
 		return null
 	add_child(item)
+	near_only(item)
 	item.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
 	if item is RigidBody3D:
 		(item as RigidBody3D).sleeping = asleep
 	return item
+
+
+## Small things are not worth drawing from across the street.
+static func near_only(item: Node, reach := 12.0) -> void:
+	for m in item.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).visibility_range_end = reach
 
 
 func lamp_light(at: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:

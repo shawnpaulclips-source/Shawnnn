@@ -16,7 +16,7 @@ static func _in(b: WLBuild, at: Vector3, yaw: float) -> Transform3D:
 ## Runs a builder in the piece's own space, keeping whether it stands indoors.
 static func place(b: WLBuild, at: Vector3, yaw: float, draw: Callable) -> void:
 	var rooms := b.rooms
-	b.rooms = [AABB(Vector3.ONE * -12, Vector3.ONE * 24)] if b.indoors(at + Vector3.UP * 0.4) else ([] as Array[AABB])
+	b.all_indoors(b.indoors(at + Vector3.UP * 0.4))
 	var was := _in(b, at, yaw)
 	draw.call()
 	b.xf = was

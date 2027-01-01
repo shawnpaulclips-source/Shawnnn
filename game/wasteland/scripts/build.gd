@@ -17,6 +17,8 @@ var rooms: Array[AABB] = []
 var chunk: StringName = &"main"
 ## Distance past which a chunk is not drawn. Missing means always.
 var ranges: Dictionary[StringName, float] = {}
+## Windows and open doors, in the level's space: {at, out, size}. Light falls in from them.
+var windows: Array[Dictionary] = []
 ## Blocked ground, as world rectangles, for WLGuide.
 var blocked: Array[Rect2] = []
 
@@ -37,6 +39,14 @@ func indoors(at: Vector3) -> bool:
 		if r.has_point(at):
 			return true
 	return false
+
+
+## Treats whatever comes next as wholly inside or wholly outside.
+func all_indoors(yes: bool) -> void:
+	var all: Array[AABB] = []
+	if yes:
+		all.append(AABB(Vector3.ONE * -12, Vector3.ONE * 24))
+	rooms = all
 
 
 func _arrays() -> Dictionary:
@@ -70,6 +80,21 @@ func _vertex(m: Dictionary, p: Vector3, n: Vector3, tint: Color, uv: Vector2, te
 	m.uv.append(uv)
 	m.uv2.append(Vector2(LAYERS.find(tex), emit))
 	m.s.append(sky)
+	m.s.append(leak(xf * p, xf.basis * n) if sky < 0.5 else 0.0)
+
+
+## Daylight reaching a point indoors.
+func leak(p: Vector3, n: Vector3) -> float:
+	var sum := 0.05
+	for w in windows:
+		var to: Vector3 = w.at - p
+		var far := to.length()
+		if far > 6.5 or absf(to.y) > 2.3:
+			continue
+		to /= maxf(far, 0.01)
+		# Strongest on the floor and the wall facing the window.
+		sum += float(w.size) * maxf(0.12, n.dot(to) * 0.6 + 0.4) * maxf(0.15, to.dot(w.out)) / (1.0 + far * far * 0.55)
+	return minf(sum * 1.7, 1.0)
 
 
 ## A box by centre and size, turned by `turn` around its centre.
@@ -221,10 +246,18 @@ func wall(a: Vector3, b: Vector3, height: float, tex: StringName, inner: StringN
 			var inside := indoors(mid + out * (t + 0.06) * s)
 			var use := inner if inside else tex
 			var col := inner_tint if inside else tint
-			if s > 0.0:
-				face(p0 + up + o, p1 + up + o, p1 + o, p0 + o, use, col)
-			else:
-				face(p1 + up + o, p0 + up + o, p0 + o, p1 + o, use, col)
+			# Indoor walls are cut finer, so light can fall across them.
+			var cols := maxi(1, roundi(r.size.x / 1.1)) if inside else 1
+			var rows := maxi(1, roundi(r.size.y / 1.0)) if inside else 1
+			for cx in cols:
+				for cy in rows:
+					var u0 := p0 + along * r.size.x * cx / cols + up * cy / rows + o
+					var u1 := p0 + along * r.size.x * (cx + 1) / cols + up * cy / rows + o
+					var v := up / rows
+					if s > 0.0:
+						face(u0 + v, u1 + v, u1, u0, use, col)
+					else:
+						face(u1 + v, u0 + v, u0, u1, use, col)
 		# Edges of doors and windows.
 		face(p1 + up + out * t, p1 + up - out * t, p1 - out * t, p1 + out * t, tex, tint)
 		face(p0 + up - out * t, p0 + up + out * t, p0 + out * t, p0 - out * t, tex, tint)
@@ -303,7 +336,7 @@ func finish(into: Node3D) -> void:
 		a[Mesh.ARRAY_INDEX] = m.i
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {},
-			Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+			Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		var node := MeshInstance3D.new()
 		node.name = String(name).validate_node_name()
 		node.mesh = mesh

@@ -1,14 +1,12 @@
 class_name WLSurvival
 extends Node3D
-## Hunger, thirst, stamina, blood and radiation. One of these rides with the
+## Hunger, thirst, blood and radiation. One of these rides with the
 ## player between levels. Get it with WLSurvival.ensure(player).
 
-signal changed
 signal ate(item: Item)
 
 const HUNGER_SECONDS := 40.0 * 60.0
 const THIRST_SECONDS := 25.0 * 60.0
-const STAMINA_SECONDS := 20.0
 const FILTER_SECONDS := 5.0 * 60.0
 const HEAVY := 20.0
 
@@ -18,7 +16,6 @@ var player: Player
 ## 100 is full, 0 is empty.
 var hunger := 72.0
 var thirst := 64.0
-var stamina := 100.0
 var blood := 100.0
 ## 0 is clean, 100 kills.
 var radiation := 0.0
@@ -46,6 +43,7 @@ var _meat := 0.0
 var _flash := 0.0
 var _mouthful := 0.0
 var _mask_ready := false
+var _visor: Visor
 
 
 static func ensure(to: Player) -> WLSurvival:
@@ -90,6 +88,8 @@ func _add_photo() -> void:
 
 
 func _hurt(amount: float) -> void:
+	if masked:
+		_visor.splash(0.35)
 	blood = maxf(0.0, blood - amount * 0.25)
 	if amount >= 10.0:
 		bleeding = minf(1.2, bleeding + amount * 0.02)
@@ -103,7 +103,6 @@ func _fell() -> void:
 func patch_up() -> void:
 	blood = 100.0
 	bleeding = 0.0
-	stamina = 100.0
 	radiation = minf(radiation, 40.0)
 	hunger = maxf(hunger, 35.0)
 	thirst = maxf(thirst, 35.0)
@@ -146,15 +145,6 @@ func _physics_process(dt: float) -> void:
 func _burn_down(dt: float) -> void:
 	hunger = maxf(0.0, hunger - dt * 100.0 / HUNGER_SECONDS)
 	thirst = maxf(0.0, thirst - dt * 100.0 / THIRST_SECONDS)
-	var effort := 0.0
-	for h in player.hands:
-		effort = maxf(effort, h.velocity.length() - player.velocity.length())
-		if h.gripping:
-			effort = maxf(effort, 2.4)
-	if effort > 2.0:
-		stamina = maxf(0.0, stamina - dt * 100.0 / STAMINA_SECONDS)
-	else:
-		stamina = minf(100.0, stamina + dt * (14.0 if player.velocity.length() < 0.2 else 7.0))
 	bleeding = maxf(0.0, bleeding - dt * 0.004)
 	blood = clampf(blood - bleeding * dt + (0.25 * dt if bleeding <= 0.0 and hunger > 20.0 else 0.0), 0.0, 100.0)
 	var gain := hot
@@ -168,9 +158,9 @@ func _burn_down(dt: float) -> void:
 
 func _suffer(dt: float) -> void:
 	var heavy := clampf((load_kilograms() - HEAVY) / 20.0, 0.0, 1.0)
-	player.pace = lerpf(1.0, 0.55, heavy) * lerpf(0.8, 1.0, clampf(stamina / 30.0, 0.0, 1.0)) \
+	player.pace = lerpf(1.0, 0.55, heavy) \
 		* lerpf(0.7, 1.0, clampf(blood / 40.0, 0.0, 1.0))
-	player.strength = lerpf(0.55, 1.0, clampf(hunger / 30.0, 0.0, 1.0)) * lerpf(0.5, 1.0, clampf(stamina / 40.0, 0.0, 1.0))
+	player.strength = lerpf(0.55, 1.0, clampf(hunger / 30.0, 0.0, 1.0))
 	# The player heals on their own. Running on empty holds that back.
 	var hurting := 0.0
 	if hunger <= 0.0:
@@ -283,6 +273,8 @@ func _mask(dt: float) -> void:
 				mask_item.reparent(self)
 				masked = true
 				_mask_ready = false
+				_visor = Visor.new()
+				player.camera.add_child(_visor)
 				Sfx.play(&"item_stow", face)
 			elif h.item and h.item.global_position.distance_to(face) > 0.22:
 				_mask_ready = true
@@ -300,6 +292,7 @@ func _mask(dt: float) -> void:
 			mask_item.reparent(Game.level)
 			masked = false
 			_mask_ready = false
+			_visor.queue_free()
 			h.take(mask_item)
 	if masked and not _mask_ready:
 		_mask_ready = player.hands.all(func(h: Hand) -> bool: return h.global_position.distance_to(face) > 0.25)

@@ -31,6 +31,7 @@ var _offset := 0.0
 var _creak := 0.0
 var _was_open := false
 var _pry := 0.0
+var _windows: Array[Dictionary] = []
 
 
 static func make(into: Node3D, xf: Transform3D, which: Kind, panel_size: Vector3, how_far: float,
@@ -41,6 +42,11 @@ static func make(into: Node3D, xf: Transform3D, which: Kind, panel_size: Vector3
 	o.limit = how_far
 	o.swing = turn_way
 	o.transform = xf
+	if into is WLLevel:
+		var back := xf.affine_inverse()
+		for w in (into as WLLevel).b.windows:
+			if (w.at as Vector3).distance_to(xf.origin) < 7.0:
+				o._windows.append({"at": back * (w.at as Vector3), "out": back.basis * (w.out as Vector3), "size": w.size})
 	o._build(tex, tint, dark)
 	into.add_child(o)
 	return o
@@ -51,6 +57,7 @@ func _build(tex: StringName, tint: Color, dark: bool) -> void:
 	panel.sync_to_physics = false
 	add_child(panel)
 	var b := WLBuild.new()
+	b.windows = _windows
 	if dark:
 		b.rooms = [AABB(Vector3.ONE * -9, Vector3.ONE * 18)]
 	var mid := Vector3.ZERO
@@ -90,6 +97,8 @@ func _build(tex: StringName, tint: Color, dark: bool) -> void:
 		Kind.LID:
 			_handle(Vector3(0, 0, size.z), Vector3(size.x * 0.8, size.y, 0.08))
 	b.finish(panel)
+	for m: MeshInstance3D in panel.find_children("*", "MeshInstance3D", false, false):
+		m.visibility_range_end = 32.0 if kind == Kind.HINGE and size.y > 1.5 else 11.0
 	if kind == Kind.HINGE and size.y > 1.5:
 		is_door = true
 		_shape = CollisionShape3D.new()
@@ -98,9 +107,6 @@ func _build(tex: StringName, tint: Color, dark: bool) -> void:
 		_shape.shape = s
 		_shape.position = mid
 		panel.add_child(_shape)
-	else:
-		for m: MeshInstance3D in panel.find_children("*", "MeshInstance3D", false, false):
-			m.visibility_range_end = 12.0
 
 
 func _handle(at: Vector3, reach: Vector3) -> void:
@@ -217,6 +223,7 @@ func put(item: Item, at: Vector3, rides := false) -> void:
 	item.freeze = true
 	item.remove_from_group("items")
 	contents.append(item)
+	WLLevel.near_only(item, 7.0)
 
 
 func _mind_contents() -> void:
