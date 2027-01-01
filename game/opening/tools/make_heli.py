@@ -109,8 +109,8 @@ def hull_hole(c):
     if z > 4.5 or z < -4.1:
         return False
     door = x > 1.15 and -1.35 < z < 1.3 and .0 < y < 1.82
-    wind = -3.95 < z < -2.62 and y > .68 and x > .06 and not (x > .94 and z > -3.3 and y > 1.5) and y > 1.0 + (z + 3.6) * .2
-    side = x > 1.05 and -3.25 < z < -1.75 and .72 < y < 1.55
+    wind = -3.95 < z < -2.62 and y > .76
+    side = x > 1.05 and -2.7 < z < -1.75 and .76 < y < 1.6
     chin = -4.1 < z < -3.6 and y < -.1 and .2 < x < .8
     return door or wind or side or chin
 

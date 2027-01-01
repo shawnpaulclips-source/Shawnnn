@@ -16,7 +16,7 @@ PEOPLE = {
     "deck": dict(targets=[("macrodetails/caucasian-male-young", 1), ("macrodetails/universal-male-young-averagemuscle-averageweight", .6),
                           ("macrodetails/universal-male-young-maxmuscle-averageweight", .4), ("chin/chin-width-incr", .4), ("nose/nose-hump-incr", .35)],
                  skin=(.72, .47, .36), hair=(.13, .08, .05), stubble=.35, eye=(.18, .28, .33), head="bare", vest=True),
-    "deck_turned": dict(like="deck", gore="smashed", head="bare", skin=(.47, .45, .38), eye=(.55, .55, .48)),
+    "deck_turned": dict(like="deck", gore="smashed", parts=True, head="bare", skin=(.47, .45, .38), eye=(.55, .55, .48)),
     "vega": dict(targets=[("macrodetails/caucasian-female-young", .65), ("macrodetails/caucasian-female-old", .35),
                           ("macrodetails/universal-female-young-averagemuscle-averageweight", 1), ("head/head-square", .3)],
                  skin=(.55, .34, .23), hair=(.04, .03, .03), stubble=0, eye=(.12, .07, .04), head="cap", vest=False),
@@ -50,6 +50,9 @@ WEIGHTS = json.load(open(DATA / "rigs/default_weights.mhw"))["weights"]
 FINGER = {"1": ("ThumbMetacarpal", "ThumbProximal", "ThumbDistal")}
 for n, title in (("2", "Index"), ("3", "Middle"), ("4", "Ring"), ("5", "Little")):
     FINGER[n] = tuple(title + s for s in ("Proximal", "Intermediate", "Distal"))
+
+
+PIECES = None  # filled instead of parented when a figure is cut into parts
 
 
 def humanoid(bone):
@@ -190,6 +193,9 @@ def add(name, v, faces, colour, weights, mat, arm, lod=1.0, uv_scale=0.0):
         m = obj.modifiers.new("lod", "DECIMATE")
         m.ratio = lod
         bpy.ops.object.modifier_apply(modifier="lod")
+    if PIECES is not None:
+        PIECES.append((obj, mat.name))
+        return obj
     obj.parent = arm
     obj.modifiers.new("Armature", "ARMATURE").object = arm
     return obj
@@ -224,11 +230,103 @@ def block(size, at):
     return c * s + at, [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
 
 
+def part_of(bone):
+    """The detachable piece a bone belongs to, in the names the zombie code uses."""
+    if bone in ("Head", "Jaw", "Neck"):
+        return "Head"
+    for side in ("Left", "Right"):
+        if bone.startswith(side):
+            end = bone[len(side):]
+            for p in ("UpperArm", "LowerArm", "UpperLeg", "LowerLeg"):
+                if end == p:
+                    return bone
+            if end in ("Foot", "Toes"):
+                return side + "Foot"
+            if end != "Shoulder":
+                return side + "Hand"
+    return "Torso"
+
+
+def cut_apart(pieces, arm, camo):
+    """Joins the clothed figure and cuts it into Part_<Bone> meshes with one painted texture:
+    left half seen from the front, right half from the back."""
+    from PIL import Image
+    size = 1024
+    sheet, parts = np.zeros((size, size, 3)), defaultdict(lambda: ([], [], [], [], {}))
+    depth = np.full((size, size), -9.0)
+    for obj, mat in pieces:
+        mesh = obj.data
+        if obj.name.startswith("Eye"):
+            obj.name = "Organ_" + obj.name.replace("_", "")
+            obj.parent = arm
+            obj.modifiers.new("Armature", "ARMATURE").object = arm
+            continue
+        co = np.array([(v.co.x, v.co.z, -v.co.y) for v in mesh.vertices])
+        col = np.array([c.color[:3] for c in mesh.color_attributes["Color"].data])
+        wt = np.zeros((len(co), len(BONES)))
+        for v in mesh.vertices:
+            for g in v.groups:
+                wt[v.index, g.group] = g.weight
+        mesh.calc_loop_triangles()
+        for t in mesh.loop_triangles:
+            i = list(t.vertices)
+            p = co[i]
+            n = np.cross(p[1] - p[0], p[2] - p[0])
+            back = n[2] < 0
+            uv = np.c_[(p[:, 0] * (-1 if back else 1) + 1) / 4 + (.5 if back else 0), p[:, 1] / 2]
+            px = uv * size
+            lo, hi = np.floor(px.min(0)).astype(int) - 1, np.ceil(px.max(0)).astype(int) + 2
+            lo, hi = np.clip(lo, 0, size - 1), np.clip(hi, 0, size)
+            gy, gx = np.mgrid[lo[1]:hi[1], lo[0]:hi[0]]
+            (x0, y0), (x1, y1), (x2, y2) = px
+            d = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+            if abs(d) > 1e-9 and gx.size:
+                a = ((y1 - y2) * (gx + .5 - x2) + (x2 - x1) * (gy + .5 - y2)) / d
+                b = ((y2 - y0) * (gx + .5 - x2) + (x0 - x2) * (gy + .5 - y2)) / d
+                w = np.dstack([a, b, 1 - a - b])
+                slack = -1.2 / max(np.sqrt(abs(d)), 1)
+                z = (w @ p[:, 2]) * (-1 if back else 1)
+                inside = (w > slack).all(2) & (z > depth[lo[1]:hi[1], lo[0]:hi[0]] - .004)
+                c = np.clip(w, 0, 1) @ col[i]
+                if mat == "Cloth":
+                    at = w @ p
+                    c = c * camo[(at[..., 1] * 1.6 * len(camo)).astype(int) % len(camo), (at[..., 0] * 1.6 * len(camo)).astype(int) % len(camo)] * 1.34
+                sheet[lo[1]:hi[1], lo[0]:hi[0]][inside] = c[inside]
+                depth[lo[1]:hi[1], lo[0]:hi[0]][inside] = z[inside]
+            who = part_of(BONES[int(wt[i].sum(0).argmax())])
+            vv, ff, uu, ww, seen = parts[who]
+            face = []
+            for k in range(3):
+                key = (obj.name, i[k], bool(back))
+                if key not in seen:
+                    seen[key] = len(vv)
+                    vv.append(p[k]); uu.append(uv[k]); ww.append(wt[i[k]])
+                face.append(seen[key])
+            ff.append(face)
+        bpy.data.objects.remove(obj)
+    path = Path(bpy.app.tempdir) / "turned.png"
+    srgb = np.clip(sheet, 0, 1)
+    Image.fromarray((srgb[::-1] * 255).astype(np.uint8)).save(path)
+    mat = bpy.data.materials.new("Body")
+    mat.use_nodes = True
+    tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(path))
+    tex.image.pack()
+    mat.node_tree.links.new(tex.outputs[0], mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+    for who, (vv, ff, uu, ww, _) in parts.items():
+        obj = add(f"Part_{who}", np.array(vv), ff, np.ones(3), np.array(ww), mat, arm)
+        layer = obj.data.uv_layers.active.data
+        for loop in obj.data.loops:
+            layer[loop.index].uv = uu[loop.vertex_index]
+
+
 def build(name):
+    global PIECES
     spec = dict(PEOPLE[name])
     if "like" in spec:
         spec = {**PEOPLE[spec["like"]], **spec}
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    PIECES = [] if spec.get("parts") else None
     v = BASE.copy()
     for path, w in spec["targets"]:
         v += target(path) * w
@@ -451,6 +549,11 @@ def build(name):
     add("Gear", allv, gf, np.concatenate(gc) * (1 + .12 * noise(allv, 130, 4))[:, None], gearw, gear, arm, 1.0)
     if spec.get("gore") == "melted":
         drip_strands(arm, mouth, brow_y, eye_z)
+    if PIECES is not None:
+        from PIL import Image
+        camo = np.asarray(Image.open(OUT.parent / "textures/camo.png").convert("RGB")) / 255.0
+        pieces, PIECES = PIECES, None
+        cut_apart(pieces, arm, camo)
     tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)
     bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_format="GLB", export_vertex_color="ACTIVE",
                               export_all_vertex_colors=False, export_animations=False)
